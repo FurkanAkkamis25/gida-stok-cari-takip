@@ -31,15 +31,21 @@ Gıda işletmelerinin **stok, son kullanma tarihi (SKT), veresiye (cari hesap) v
 | — | [12 haftalık iş planı](docs/03-is-plani.md) |
 | 3 | [Sistem mimarisi ve yapay zeka tasarımı](docs/04-sistem-mimarisi.md) |
 | 3 | [Veritabanı tasarımı ve ER diyagramı](docs/05-veritabani-tasarimi.md) |
+| 4 | [Ekran taslakları (wireframe)](docs/wireframes/index.html) — tarayıcıda açın |
 
 ## Proje Yapısı
 
 ```
-├── docs/                    Proje dokümanları ve diyagramlar
+├── docs/                    Proje dokümanları, diyagramlar ve ekran taslakları
 ├── supabase/
 │   ├── migrations/          Veritabanı şeması (SQL)
-│   └── seed/                Demo veriler
-└── app/                     Flutter uygulaması (4. haftada eklenecek)
+│   ├── seed/                Demo veriler
+│   └── scripts/             Yardımcı betikler (şema sıfırlama)
+└── app/                     Flutter uygulaması
+    ├── lib/core/            Tema, yönlendirme, ayarlar, biçimlendirme
+    ├── lib/shared/          Ortak bileşenler (alt menü, yer tutucular)
+    ├── lib/features/        Ekranlar (özellik bazında)
+    └── test/                Testler
 ```
 
 ## Veritabanını Kurma
@@ -49,3 +55,17 @@ Gıda işletmelerinin **stok, son kullanma tarihi (SKT), veresiye (cari hesap) v
    - `supabase/migrations/20261021000000_ilk_sema.sql`
    - `supabase/seed/demo_veri.sql` (isteğe bağlı demo veriler)
 3. **Authentication → Users**'dan bir kullanıcı oluşturun ve `kullanici` tablosuna firmasıyla ve rolüyle ekleyin (seed dosyasının sonundaki örneğe bakın).
+
+## Uygulamayı Çalıştırma
+
+```bash
+cd app
+flutter pub get
+flutter test                       # testler
+flutter run                        # USB ile bağlı Android telefonda
+flutter build web                  # tarayıcıda hızlı önizleme (build/web)
+```
+
+Supabase'e bağlanmak için `app/env.example.json` dosyasını `app/env.json` olarak kopyalayıp proje adresini ve
+**publishable** anahtarı yazın, ardından `flutter run --dart-define-from-file=env.json` ile çalıştırın.
+`env.json` git'e eklenmez. Anahtar verilmezse uygulama demo verilerle açılır.

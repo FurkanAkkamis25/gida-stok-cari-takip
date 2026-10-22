@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ekran Taslakları</title>
+<style>
+  :root {
+    --bg: #eef0f2; --phone: #fff; --ink: #1f2328; --muted: #6b7280; --line: #d4d8dd;
+    --box: #f3f4f6; --accent: #0f766e; --accent-soft: #ccebe7;
+    --red: #b42318; --red-soft: #fde4e1; --amber: #a15c07; --amber-soft: #fdf0d5;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 13px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  header { max-width: 1400px; margin: 0 auto; padding: 28px 16px 8px; }
+  header h1 { margin: 0 0 4px; font-size: 22px; }
+  header p { margin: 0; color: var(--muted); max-width: 820px; }
+  .grid { max-width: 1400px; margin: 0 auto; padding: 16px; display: grid; gap: 28px;
+          grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+  figure { margin: 0; }
+  figcaption { margin-top: 10px; }
+  figcaption b { display: block; font-size: 14px; }
+  figcaption span { color: var(--muted); }
+  .phone { width: 300px; height: 620px; margin: 0 auto; background: var(--phone);
+           border: 8px solid #2b2f36; border-radius: 34px; overflow: hidden;
+           display: flex; flex-direction: column; position: relative; }
+  .status { height: 22px; font-size: 10px; color: var(--muted); display: flex;
+            justify-content: space-between; padding: 4px 16px 0; }
+  .bar { display: flex; align-items: center; gap: 8px; padding: 6px 14px 10px;
+         border-bottom: 1px solid var(--line); font-weight: 600; font-size: 15px; }
+  .bar .back { color: var(--muted); font-weight: 400; }
+  .bar .sp { flex: 1; }
+  .body { flex: 1; overflow: hidden; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+  .nav { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line);
+         padding: 8px 0 12px; font-size: 10px; text-align: center; color: var(--muted); }
+  .nav .on { color: var(--accent); font-weight: 600; }
+  .nav i { display: block; width: 20px; height: 20px; margin: 0 auto 3px; border-radius: 6px; background: var(--line); }
+  .nav .on i { background: var(--accent); }
+  .card { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+  .hero { background: var(--accent); color: #fff; border: 0; }
+  .hero small { opacity: .8; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .big { font-size: 20px; font-weight: 700; }
+  .mid { font-size: 15px; font-weight: 600; }
+  .muted { color: var(--muted); }
+  .btn { border-radius: 10px; padding: 10px; text-align: center; font-weight: 600;
+         background: var(--accent); color: #fff; }
+  .btn.ghost { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+  .btn.gray { background: var(--box); color: var(--ink); }
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .tile { border: 1px solid var(--line); border-radius: 12px; padding: 12px 4px; text-align: center; font-weight: 600; font-size: 11px; }
+  .tile i { display: block; width: 26px; height: 26px; border-radius: 8px; background: var(--accent-soft); margin: 0 auto 6px; }
+  .alert { border-radius: 10px; padding: 8px 10px; font-size: 12px; display: flex; justify-content: space-between; }
+  .alert.red { background: var(--red-soft); color: var(--red); }
+  .alert.amber { background: var(--amber-soft); color: var(--amber); }
+  .input { border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { border: 1px solid var(--line); border-radius: 999px; padding: 4px 9px; font-size: 11px; }
+  .chip.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .list > div { padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .list > div:last-child { border-bottom: 0; }
+  .tag { font-size: 10px; padding: 2px 6px; border-radius: 6px; font-weight: 600; }
+  .tag.red { background: var(--red-soft); color: var(--red); }
+  .tag.amber { background: var(--amber-soft); color: var(--amber); }
+  .tag.green { background: var(--accent-soft); color: var(--accent); }
+  .scan { height: 150px; border-radius: 12px; background: repeating-linear-gradient(45deg, #e5e7eb 0 8px, #f3f4f6 8px 16px);
+          display: grid; place-items: center; color: var(--muted); position: relative; }
+  .scan::after { content: ""; position: absolute; left: 30px; right: 30px; top: 50%; height: 2px; background: var(--red); }
+  .seg { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; font-size: 11px; text-align: center; }
+  .seg div { padding: 8px 0; border-right: 1px solid var(--line); }
+  .seg div:last-child { border-right: 0; }
+  .seg .on { background: var(--accent); color: #fff; font-weight: 600; }
+  .foot { padding: 10px 14px 14px; border-top: 1px solid var(--line); }
+  .dim { position: absolute; inset: 0; background: rgba(0,0,0,.35); display: flex; align-items: flex-end; }
+  .sheet { background: #fff; width: 100%; border-radius: 18px 18px 0 0; padding: 16px 14px 20px; display: flex; flex-direction: column; gap: 8px; }
+  .note { max-width: 1400px; margin: 0 auto; padding: 0 16px 40px; color: var(--muted); }
+  .note ul { margin: 6px 0 0; padding-left: 18px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Ekran Taslakları (Wireframe)</h1>
+  <p>Gıda İşletmeleri İçin Stok ve Cari Hesap Takip Sistemi — 4. hafta. Düşük çözünürlüklü taslaklardır; renkler ve
+  ikonlar temsilîdir. Tasarım ilkesi: ana sayfada büyük butonlar, her işlem en fazla 3 adım, muhasebe terimi yok,
+  barkod hiçbir yerde zorunlu değil.</p>
+</header>
+
+<div class="grid">
+
+<!-- 1. Giriş -->
+<figure>
+  <div class="phone">
+    <div class="status"><span>09:41</span><span>●●● 100%</span></div>
+    <div class="body" style="justify-content:center; gap:14px; padding:24px">
+      <div style="text-align:center">
+        <div style="width:64px;height:64px;border-radius:18px;background:var(--accent);margin:0 auto 10px"></div>
+        <div class="mid">Stok ve Cari Takip</div>
+        <div class="muted">Gıda işletmeleri için</div>
+      </div>
+      <div class="input">E-posta</div>
+      <div class="input">Şifre</div>
+      <div class="btn">Giriş Yap</div>
+      <div class="muted" style="text-align:center">Şifremi unuttum</div>
+    </div>
+  </div>
+  <figcaption><b>1. Giriş</b><span>Hesapları yönetici açar; kayıt ekranı yok. Rol girişte belirlenir.</span></figcaption>
+</figure>
+
+<!-- 2. Ana sayfa -->
+<figure>
+  <div class="phone">
+    <div class="status"><span>09:41</span><span>●●● 100%</span></div>
+    <div class="bar">Demo Gıda Market<span class="sp"></span><span class="muted">⚙</span></div>
+    <div class="body">
+      <div class="card hero">
+        <div class="row"><div><small>Alacak</small><div class="big">12.450 ₺</div></div>
+          <div style="text-align:right"><small>Borç</small><div class="big">8.300 ₺</div></div></div>
+        <div class="row" style="margin-top:8px;border-top:1px solid rgba(255,255,255,.3);padding-top:6px">
+          <small>Kasa</small><b>3.920 ₺</b></div>
+        <div class="row"><small>Bugün satış / tahsilat</small><b>2.140 ₺ / 900 ₺</b></div>
+      </div>
+      <div class="alert red"><span>⚠ 3 ürünün SKT riski yüksek</span><b>›</b></div>
+      <div class="alert amber"><span>⏰ 2 müşterinin vadesi geçti</span><b>›</b></div>
+      <div class="muted" style="font-weight:600;font-size:11px;letter-spacing:.05em">HIZLI İŞLEMLER</div>
+      <div class="tiles">
+        <div class="tile"><i></i>Satış</div><div class="tile"><i></i>Mal Geldi</div><div class="tile"><i></i>Tahsilat</div>
+        <div class="tile"><i></i>Ödeme</div><div class="tile"><i></i>Gider</div><div class="tile"><i></i>Fire</div>
+      </div>
+    </div>
+    <div class="nav"><div class="on"><i></i>Ana Sayfa</div><div><i></i>Cariler</div><div><i></i>Ürünler</div><div><i></i>Raporlar</div></div>
+  </div>
+  <figcaption><b>2. Ana Sayfa (Patron)</b><span>Tek bakışta para durumu ve acil uyarılar. Altı büyük buton tüm günlük işleri karşılar.</span></figcaption>
+</figure>
+
+<!-- 3. Ana sayfa depocu -->
+<figure>
+  <div class="phone">
+    <div class="status"><span>09:41</span><span>●●● 100%</span></div>
+    <div class="bar">Demo Gıda Market<span class="sp"></span><span class="muted">⚙</span></div>
+    <div class="body">
+      <div class="alert red"><span>⚠ 3 ürünün SKT riski yüksek</span><b>›</b></div>
+      <div class="alert amber"><span>📦 4 ürün kritik seviyede</span><b>›</b></div>
+      <div class="tiles" style="grid-template-columns:1fr 1fr">
+        <div class="tile" style="padding:22px 4px"><i></i>Mal Geldi</div>
+        <div class="tile" style="padding:22px 4px"><i></i>İrsaliye Okut</div>
+        <div class="tile" style="padding:22px 4px"><i></i>Fire</div>
+        <div class="tile" style="padding:22px 4px"><i></i>Sayım</div>
+      </div>
+      <div class="card"><div class="mid">Bugün gelen mallar</div>
+        <div class="list"><div class="row"><span>Anadolu Süt Toptan</span><span class="muted">14 kalem</span></div>
+        <div class="row"><span>Ege Gıda Dağıtım</span><span class="muted">6 kalem</span></div></div></div>
+    </div>
+    <div class="nav"><div class="on"><i></i>Ana Sayfa</div><div><i></i>Stok</div><div><i></i>SKT</div><div><i></i>Sayım</div></div>
+  </div>
+  <figcaption><b>3. Ana Sayfa (Depocu)</b><span>Rol bazlı ekran: fiyat, kasa ve cari bakiye hiç görünmez.</span></figcaption>
+</figure>
+
+<!-- 4. Satış ürün seçimi -->
+<figure>
+  <div class="phone">
+    <div class="status"><span>09:41</span><span>●●● 100%</span></div>
+    <div class="bar"><span class="back">‹</span>Satış<span class="sp"></span><span class="muted">1 / 2</span></div>
+    <div class="body">
+      <div class="scan">Kamerayı barkoda tutun</div>
+      <div class="row" style="gap:6px"><div class="input" style="flex:1">🔍 Ürün ara veya barkod yaz</div><div class="btn gray" style="padding:9px 10px">🔦</div></div>
+      <div class="chips"><span class="chip on">Sık satılan</span><span class="chip">Süt Ürünleri</span><span class="chip">Şarküteri</span><span class="chip">Kuru Gıda</span></div>
+      <div class="card list">
+        <div class="row"><span>Günlük Süt 1 L <span class="muted">× 2</span></span><b>80,00 ₺</b></div>
+        <div class="row"><span>Beyaz Peynir <span class="muted">× 0,750 kg</span></span><b>195,00 ₺</b></div>
+        <div class="row"><span>Ayran 200 ml <span class="muted">× 6</span></span><b>90,00 ₺</b></div>
+      </div>
+      <div class="muted" style="text-align:center">Ürün seçmeden devam: <u>Sadece tutar gir</u></div>
+    </div>
+    <div class="foot"><div class="btn">Devam · 365,00 ₺</div></div>
+  </div>
+  <figcaption><b>4. Satış — Ürün Seçimi</b><span>Beş yol: barkod, arama, elle barkod, kategori, sık satılanlar. Ya da ürünsüz, sadece tutar.</span></figcaption>
+</figure>
+
+<!-- 5. Satış ödeme -->
+<figure>
+  <div class="phone">
+    <div class="status"><span>09:41</span><span>●●● 100%</span></div>
+    <div class="bar"><span class="back">‹</span>Satış<span class="sp"></span><span class="muted">2 / 2</span></div>
+    <div class="body">
+      <div class="card"><div class="row"><span class="muted">Toplam</span><span class="big">365,00 ₺</span></div></div>
+      <div class="input" style="color:var(--ink)">👤 Ahmet Yılmaz <span class="muted" style="float:right">bakiye 800 ₺</span></div>
+      <div class="muted">Müşteri seçmezseniz perakende satış olur.</div>
+      <div class="muted" style="font-weight:600">Ödeme</div>
+      <div class="seg"><div class="on">Nakit</div><div>Kart</div><div>Havale</div><div>Veresiye</div></div>
+      <div class="row"><span>Alınan</span><div class="input" style="width:130px;color:var(--ink);text-align:right">200,00 ₺</div></div>
+      <div class="alert amber"><span>Kalan 165,00 ₺ veresiyeye yazılacak</span></div>
+      <div class="row"><span>Vade</span><span class="chip">15 gün · 06.11.2026 ▾</span></div>
+    </div>
+    <div class="foot"><div class="btn">Satışı Kaydet</div></div>
+  </div>
+  <figcaption><b>5. Satış — Ödeme</b><span>Kısmi ödeme: alınan kısım kasaya, kalan müşteri borcuna; vade carinin varsayılanından gelir.</span></figcaption>
+</figure>
+
+<!-- 6. Barkod tanınmadı -->
+<figure>
+  <div class="phone">
+    <div class="status"><span>09:41</span><span>●●● 100%</span></div>
+    <div class="bar"><span class="back">‹</span>Satış</div>
+    <div class="body"><div class="scan">Kamerayı barkoda tutun</div></div>
+    <div class="dim"><div class="sheet">
+      <div class="mid">Barkod tanınmadı</div>
+      <div class="muted">8691234567890</div>
+      <div class="btn">Yeni ürün olarak ekle</div>
+      <div class="btn ghost">Mevcut bir ürüne bağla</div>
+      <div class="btn gray">Vazgeç</div>
+    </div></div>
+  </div>
+  <figcaption><b>6. Barkod Tanınmadı</b><span>Kullanıcı hiçbir zaman çıkmazda kalmaz; yeni ürün formu barkod dolu açılır.</span></figcaption>
+</figure>
+
+<!-- 7. İrsaliye onay -->
+<figure>
+  <div class="phone">
+    <div class="status"><span>09:41</span><span>●●● 100%</span></div>
+    <div class="bar"><span class="back">‹</span>İrsaliye Kontrolü</div>
+    <div class="body">
+      <div class="input" style="color:var(--ink)">🚚 Anadolu Süt Toptan</div>
+      <div class="muted">Okunan 4 satırdan 3'ü otomatik eşleşti. Lütfen sarı satırı kontrol edin.</div>
+      <div class="card list">
+        <div><div class="row"><b>Günlük Süt 1 L</b><span class="tag green">öğrenildi</span></div>
+          <div class="row muted"><span>“GUNLUK SUT 1LT” · 24 ad · 30,00 ₺</span><span>SKT 28.10</span></div></div>
+        <div><div class="row"><b>Yoğurt 1 kg</b><span class="tag green">%92</span></div>
+          <div class="row muted"><span>“YOGURT 1KG” · 12 ad · 55,00 ₺</span><span>SKT 02.11</span></div></div>
+        <div style="background:var(--amber-soft);margin:0 -12px;padding:8px 12px"><div class="row"><b>Ürün seçin ▾</b><span class="tag amber">%41</span></div>
+          <div class="row muted"><span>“KASAR TAZE 500G” · 6 ad · 140,00 ₺</span><span>SKT —</span></div></div>
+        <div><div class="row"><b>Ayran 200 ml</b><span class="tag green">%88</span></div>
+          <div class="row muted"><span>“AYRAN 200ML” · 48 ad · 8,00 ₺</span><span>SKT 30.10</span></div></div>
+      </div>
+      <div class="row"><span class="muted">Toplam</span><b>2.636,00 ₺</b></div>
+    </div>
+    <div class="foot"><div class="btn">Onayla ve Stoğa Ekle</div></div>
+  </div>
+  <figcaption><b>7. Yapay Zeka — İrsaliye Onayı</b><span>Yapay zeka asla doğrudan kaydetmez. Düzeltilen eşleşme bir sonraki irsaliyede “öğrenildi” olarak gelir.</span></figcaption>
+</figure>
+
+<!-- 8. Cariler -->
+<figure>
+  <div class="phone">
+    <div class="status"><span>09:41</span><span>●●● 100%</span></div>
+    <div class="bar">Cariler<span class="sp"></span><span class="muted">＋</span></div>
+    <div class="body">
+      <div class="seg" style="grid-template-columns:1fr 1fr"><div class="on">Müşteriler</div><div>Tedarikçiler</div></div>
+      <div class="chips"><span class="chip on">Tümü 24</span><span class="chip" style="color:var(--red)">Geciken 2</span><span class="chip" style="color:var(--amber)">Yaklaşan 5</span></div>
+      <div class="input">🔍 Müşteri ara</div>
+      <div class="list">
+        <div class="row"><span><b>Ahmet Yılmaz</b><br><span class="muted">vade 3 gün geçti</span></span><span style="color:var(--red);font-weight:700">965 ₺</span></div>
+        <div class="row"><span><b>Köşe Kafe</b><br><span class="muted">vade 4 gün sonra</span></span><span style="color:var(--amber);font-weight:700">2.310 ₺</span></div>
+        <div class="row"><span><b>Mehmet Demir</b><br><span class="muted">—</span></span><span class="muted">Hesap temiz</span></div>
+        <div class="row"><span><b>Okul Kantini</b><br><span class="muted">vade 12 gün sonra</span></span><b>1.140 ₺</b></div>
+      </div>
+    </div>
+    <div class="nav"><div><i></i>Ana Sayfa</div><div class="on"><i></i>Cariler</div><div><i></i>Ürünler</div><div><i></i>Raporlar</div></div>
+  </div>
+  <figcaption><b>8. Cariler</b><span>Veresiye defteri mantığı: borçlu en üstte, geciken kırmızı, yaklaşan sarı.</span></figcaption>
+</figure>
+
+<!-- 9. Cari detay -->
+<figure>
+  <div class="phone">
+    <div class="status"><span>09:41</span><span>●●● 100%</span></div>
+    <div class="bar"><span class="back">‹</span>Ahmet Yılmaz<span class="sp"></span><span class="muted">📞</span></div>
+    <div class="body">
+      <div class="card" style="text-align:center"><div class="muted">Bize borcu</div><div class="big" style="color:var(--red)">965,00 ₺</div><div class="muted">en eski vade 18.10.2026</div></div>
+      <div class="row" style="gap:8px"><div class="btn" style="flex:1">Tahsil Et</div><div class="btn ghost" style="flex:1">Satış Yap</div></div>
+      <div class="btn gray">💬 WhatsApp ile hatırlat</div>
+      <div class="muted" style="font-weight:600">Hareketler</div>
+      <div class="list">
+        <div class="row"><span>Satış · 3 kalem<br><span class="muted">21.10 · 165 ₺ veresiye</span></span><b>+365 ₺</b></div>
+        <div class="row"><span>Tahsilat · nakit<br><span class="muted">20.10</span></span><b style="color:var(--accent)">−200 ₺</b></div>
+        <div class="row"><span>Satış · ürünsüz<br><span class="muted">18.10</span></span><b>+500 ₺</b></div>
+      </div>
+    </div>
+  </div>
+  <figcaption><b>9. Cari Detay</b><span>Bakiye, tek dokunuşla tahsilat ve tüm hareket geçmişi.</span></figcaption>
+</figure>
+
+<!-- 10. SKT riskleri -->
+<figure>
+  <div class="phone">
+    <div class="status"><span>09:41</span><span>●●● 100%</span></div>
+    <div class="bar"><span class="back">‹</span>SKT Riskleri</div>
+    <div class="body">
+      <div class="muted">Satış hızına göre SKT'si dolmadan satılamayacağı tahmin edilen ürünler.</div>
+      <div class="card"><div class="row"><b>Yoğurt 1 kg</b><span class="tag red">Yüksek</span></div>
+        <div class="muted">40 adet · SKT'ye 5 gün · günde ~5 satılıyor</div>
+        <div style="margin:6px 0">Tahmini fire: <b>15 adet (825 ₺)</b></div>
+        <div class="row" style="gap:6px"><div class="btn" style="flex:1;padding:7px">%20 indirim</div><div class="btn ghost" style="flex:1;padding:7px">İade et</div></div></div>
+      <div class="card"><div class="row"><b>Günlük Süt 1 L</b><span class="tag amber">Orta</span></div>
+        <div class="muted">20 adet · SKT'ye 4 gün · günde ~4 satılıyor</div>
+        <div style="margin-top:6px">Rafta öne çıkarın</div></div>
+      <div class="card"><div class="row"><b>Ayran 200 ml</b><span class="tag red">SKT geçti</span></div>
+        <div class="muted">3 adet · lot L-1019</div>
+        <div class="btn gray" style="margin-top:6px;padding:7px">Fire olarak kaydet</div></div>
+    </div>
+  </div>
+  <figcaption><b>10. Yapay Zeka — SKT Riskleri</b><span>Her sabah hesaplanır; yüksek risk için bildirim gönderilir.</span></figcaption>
+</figure>
+
+<!-- 11. Ürünler -->
+<figure>
+  <div class="phone">
+    <div class="status"><span>09:41</span><span>●●● 100%</span></div>
+    <div class="bar">Ürünler<span class="sp"></span><span class="muted">＋</span></div>
+    <div class="body">
+      <div class="row" style="gap:6px"><div class="input" style="flex:1">🔍 Ürün ara</div><div class="btn gray" style="padding:9px 10px">▥</div></div>
+      <div class="chips"><span class="chip on">Tümü</span><span class="chip" style="color:var(--red)">Kritik 4</span><span class="chip">Sipariş önerisi 3</span></div>
+      <div class="list">
+        <div class="row"><span><b>Günlük Süt 1 L</b><br><span class="muted">3 lot · en yakın SKT 28.10</span></span><span style="text-align:right"><b>58 ad</b><br><span class="muted">40 ₺</span></span></div>
+        <div class="row"><span><b>Beyaz Peynir</b><br><span class="muted">1 lot · SKT 15.12</span></span><span style="text-align:right"><b>6,4 kg</b><br><span class="muted">260 ₺</span></span></div>
+        <div class="row"><span><b>Pirinç 1 kg</b><br><span class="muted" style="color:var(--red)">kritik seviyede</span></span><span style="text-align:right"><b style="color:var(--red)">4 ad</b><br><span class="muted">65 ₺</span></span></div>
+        <div class="row"><span><b>Bulaşık Deterjanı</b><br><span class="muted">SKT takibi yok</span></span><span style="text-align:right"><b>12 ad</b><br><span class="muted">110 ₺</span></span></div>
+      </div>
+    </div>
+    <div class="nav"><div><i></i>Ana Sayfa</div><div><i></i>Cariler</div><div class="on"><i></i>Ürünler</div><div><i></i>Raporlar</div></div>
+  </div>
+  <figcaption><b>11. Ürünler</b><span>Stok, lot ve SKT özeti; kritik ürünler ve sipariş önerileri filtrelenebilir.</span></figcaption>
+</figure>
+
+<!-- 12. Raporlar -->
+<figure>
+  <div class="phone">
+    <div class="status"><span>09:41</span><span>●●● 100%</span></div>
+    <div class="bar">Raporlar<span class="sp"></span><span class="chip">Bu ay ▾</span></div>
+    <div class="body">
+      <div class="card"><div class="muted">Tahmini kâr (satış kârı − giderler)</div><div class="big">18.420 ₺</div></div>
+      <div class="tiles" style="grid-template-columns:1fr 1fr">
+        <div class="tile" style="text-align:left;padding:10px">Stok değeri<div class="mid">42.300 ₺</div></div>
+        <div class="tile" style="text-align:left;padding:10px">Fire<div class="mid" style="color:var(--red)">1.240 ₺</div></div>
+        <div class="tile" style="text-align:left;padding:10px">Nakit giriş<div class="mid">64.800 ₺</div></div>
+        <div class="tile" style="text-align:left;padding:10px">Nakit çıkış<div class="mid">51.200 ₺</div></div>
+      </div>
+      <div class="card"><div class="muted" style="margin-bottom:6px">Bu ay / geçen ay</div>
+        <div class="list">
+          <div class="row"><span>Satış</span><span>72.400 ₺ <span class="tag green">+8%</span></span></div>
+          <div class="row"><span>Tahsilat</span><span>58.100 ₺ <span class="tag green">+3%</span></span></div>
+          <div class="row"><span>Gider</span><span>9.600 ₺ <span class="tag red">+12%</span></span></div>
+        </div></div>
+      <div class="btn gray">Excel olarak dışa aktar</div>
+    </div>
+    <div class="nav"><div><i></i>Ana Sayfa</div><div><i></i>Cariler</div><div><i></i>Ürünler</div><div class="on"><i></i>Raporlar</div></div>
+  </div>
+  <figcaption><b>12. Raporlar</b><span>Sadece patron görür. Fire tutarı gıda işletmesi için ayrı vurgulanır.</span></figcaption>
+</figure>
+
+</div>
+
+<div class="note">
+  <b>Ekran akışı</b>
+  <ul>
+    <li>Satış: Ana Sayfa → Satış (4) → Ödeme (5) → kaydedildi → Ana Sayfa. Barkod tanınmazsa (6).</li>
+    <li>Mal geldi: Ana Sayfa → Mal Geldi → elle / barkod ile ürün ekleme veya İrsaliye Okut → kontrol (7) → stok.</li>
+    <li>Tahsilat: Ana Sayfa → Tahsilat → müşteri seç → tutar; ya da Cari Detay (9) → Tahsil Et.</li>
+    <li>SKT uyarısı: bildirim veya Ana Sayfa uyarısı → SKT Riskleri (10) → indirim / iade / fire.</li>
+  </ul>
+</div>
+</body>
+</html>
