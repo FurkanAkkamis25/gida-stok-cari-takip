@@ -828,8 +828,20 @@ create policy stok_hareket_oku on stok_hareket for select using (firma_id = akti
 create policy denetim_oku      on denetim_kaydi for select
   using (firma_id = aktif_firma_id() and aktif_rol() = 'patron');
 
--- RPC fonksiyonları sadece giriş yapmış kullanıcılar çağırabilir
-revoke execute on function _stok_cikis(uuid, uuid, uuid, numeric, hareket_tur, uuid, fire_neden, text) from public, anon, authenticated;
-revoke execute on function islem_kaydet(jsonb), islem_iptal(uuid, text),
-                           fire_kaydet(uuid, numeric, fire_neden, uuid, text),
-                           sayim_tamamla(uuid) from public, anon;
+-- =====================================================================
+-- Yetkiler (en az yetki ilkesi)
+-- Supabase'de "Automatically expose new tables" kapalıyken de açıkken de
+-- aynı sonucu verir: giriş yapmamış kullanıcı (anon) hiçbir şeye erişemez,
+-- giriş yapmış kullanıcı (authenticated) RLS kurallarının izin verdiği kadarını görür.
+-- =====================================================================
+revoke all on all tables in schema public from anon, authenticated;
+revoke all on all sequences in schema public from anon, authenticated;
+revoke execute on all functions in schema public from public, anon, authenticated;
+
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+grant execute on all functions in schema public to authenticated;
+
+-- İç yardımcı fonksiyon: sadece diğer RPC'ler üzerinden çalışır
+revoke execute on function _stok_cikis(uuid, uuid, uuid, numeric, hareket_tur, uuid, fire_neden, text) from authenticated;
