@@ -1,6 +1,6 @@
 -- Şemayı tamamen kaldırır (yarım kalan kurulumu temizlemek için).
 -- ⚠️ TÜM VERİLER SİLİNİR. Sadece geliştirme aşamasında kullanın.
--- Ardından migrations/ altındaki şema dosyasını yeniden çalıştırın.
+-- Ardından migrations/ altındaki dosyaları sırasıyla yeniden çalıştırın.
 
 drop table if exists
   denetim_kaydi, urun_eslestirme, sayim_kalemi, sayim, kasa_hareket, gider_kategori,
@@ -11,7 +11,7 @@ cascade;
 drop function if exists
   aktif_firma_id, aktif_rol, metin_normalize, _stok_cikis, islem_kaydet, islem_iptal,
   fire_kaydet, sayim_tamamla, barkod_bul, urun_eslestir, eslestirme_ogren,
-  kullanici_limit_kontrol, denetim_yaz
+  kullanici_limit_kontrol, denetim_yaz, islem_gorebilir
 cascade;
 
 drop type if exists

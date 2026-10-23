@@ -1,0 +1,434 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/format.dart';
+import '../../core/hata.dart';
+import '../../core/theme.dart';
+import '../../shared/async_gorunum.dart';
+import '../ana_sayfa/ozet.dart';
+import '../oturum/oturum.dart';
+import '../oturum/profil.dart';
+import 'urun.dart';
+import 'urun_deposu.dart';
+
+const _kdvOranlari = [0.0, 1.0, 10.0, 20.0];
+
+/// Ürün kartı: yeni ürün ekleme ve düzenleme.
+/// Yeni ürünü her rol ekleyebilir; mevcut ürünü yalnızca yönetici değiştirebilir.
+class UrunFormuEkrani extends ConsumerStatefulWidget {
+  const UrunFormuEkrani({super.key, this.urunId, this.barkod});
+
+  final String? urunId;
+
+  /// Tanınmayan barkod okutulduğunda formu bu barkodla açmak için
+  final String? barkod;
+
+  @override
+  ConsumerState<UrunFormuEkrani> createState() => _UrunFormuEkraniState();
+}
+
+class _UrunFormuEkraniState extends ConsumerState<UrunFormuEkrani> {
+  final _form = GlobalKey<FormState>();
+  final _ad = TextEditingController();
+  final _alis = TextEditingController();
+  final _satis = TextEditingController();
+  final _kritik = TextEditingController(text: '0');
+
+  String? _kategoriId;
+  Birim _birim = Birim.adet;
+  double _kdv = 1;
+  bool _sktTakibi = true;
+  bool _sikKullanilan = false;
+  double _stok = 0;
+  List<UrunBarkod> _barkodlar = [];
+  final List<String> _silinenBarkodlar = [];
+
+  late final Future<void> _yukleme;
+  bool _kaydediliyor = false;
+
+  bool get _yeni => widget.urunId == null;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.barkod != null) _barkodlar = [UrunBarkod(barkod: widget.barkod!)];
+    _yukleme = _yeni ? Future.value() : _yukle();
+  }
+
+  Future<void> _yukle() async {
+    final depo = ref.read(urunDeposuProvider);
+    final (u, barkodlar) = await (depo.urun(widget.urunId!), depo.barkodlar(widget.urunId!)).wait;
+    _ad.text = u.ad;
+    _alis.text = sayiYaz(u.alisFiyati);
+    _satis.text = sayiYaz(u.satisFiyati);
+    _kritik.text = sayiYaz(u.kritikStok);
+    _kategoriId = u.kategoriId;
+    _birim = u.birim;
+    _kdv = u.kdvOrani;
+    _sktTakibi = u.sktTakibi;
+    _sikKullanilan = u.sikKullanilan;
+    _stok = u.stok;
+    _barkodlar = barkodlar;
+  }
+
+  @override
+  void dispose() {
+    for (final c in [_ad, _alis, _satis, _kritik]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _kaydet(Profil profil) async {
+    if (!_form.currentState!.validate()) return;
+    setState(() => _kaydediliyor = true);
+    try {
+      await ref.read(urunDeposuProvider).kaydet(
+            firmaId: profil.firmaId,
+            urun: Urun(
+              id: widget.urunId,
+              ad: _ad.text,
+              kategoriId: _kategoriId,
+              birim: _birim,
+              kdvOrani: _kdv,
+              // Rolün göremediği fiyat gönderilmez, veritabanındaki değer korunur
+              alisFiyati: profil.rol.alisFiyatiGorur ? (sayiOku(_alis.text) ?? 0) : null,
+              satisFiyati: profil.rol.satisFiyatiGorur ? (sayiOku(_satis.text) ?? 0) : null,
+              kritikStok: sayiOku(_kritik.text) ?? 0,
+              sktTakibi: _sktTakibi,
+              sikKullanilan: _sikKullanilan,
+            ),
+            barkodlar: _barkodlar,
+            silinenBarkodlar: _silinenBarkodlar,
+          );
+      ref.invalidate(urunListesiProvider);
+      ref.invalidate(anaSayfaOzetiProvider);
+      if (!mounted) return;
+      bildir(context, _yeni ? 'Ürün eklendi' : 'Ürün güncellendi');
+      context.pop();
+    } catch (e) {
+      if (mounted) bildir(context, hataMesaji(e), hata: true);
+    } finally {
+      if (mounted) setState(() => _kaydediliyor = false);
+    }
+  }
+
+  Future<void> _barkodEkle() async {
+    final yeni = await showDialog<UrunBarkod>(context: context, builder: (_) => const _BarkodPenceresi());
+    if (yeni == null) return;
+    if (_barkodlar.any((b) => b.barkod == yeni.barkod)) {
+      if (mounted) bildir(context, 'Bu barkod zaten listede', hata: true);
+      return;
+    }
+    setState(() => _barkodlar = [..._barkodlar, yeni]);
+  }
+
+  void _barkodSil(UrunBarkod b) => setState(() {
+        if (b.id != null) _silinenBarkodlar.add(b.id!);
+        _barkodlar = _barkodlar.where((x) => x != b).toList();
+      });
+
+  Future<void> _kategoriEkle(Profil profil) async {
+    final ad = await showDialog<String>(context: context, builder: (_) => const _MetinPenceresi(baslik: 'Yeni kategori'));
+    if (ad == null || ad.trim().isEmpty) return;
+    try {
+      final k = await ref.read(urunDeposuProvider).kategoriEkle(profil.firmaId, ad);
+      ref.invalidate(kategorilerProvider);
+      setState(() => _kategoriId = k.id);
+    } catch (e) {
+      if (mounted) bildir(context, hataMesaji(e), hata: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final profil = ref.watch(profilProvider).value!;
+    final duzenlenebilir = _yeni || profil.rol == Rol.patron;
+
+    return Scaffold(
+      appBar: AppBar(title: Text(_yeni ? 'Yeni Ürün' : 'Ürün Kartı')),
+      body: FutureBuilder(
+        future: _yukleme,
+        builder: (context, durum) {
+          if (durum.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (durum.hasError) return HataMesaji(mesaj: hataMesaji(durum.error!));
+          return Form(
+            key: _form,
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                if (!duzenlenebilir) const _Bilgi('Ürün kartını yalnızca yönetici değiştirebilir.'),
+                if (!_yeni) _Bilgi('Mevcut stok: ${miktar(_stok)} ${_birim.kisa} · Stok, alış ve satış işlemleriyle değişir.'),
+                TextFormField(
+                  controller: _ad,
+                  enabled: duzenlenebilir,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(labelText: 'Ürün adı *'),
+                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Ürün adı gerekli' : null,
+                ),
+                const SizedBox(height: 12),
+                _KategoriSecimi(
+                  secili: _kategoriId,
+                  etkin: duzenlenebilir,
+                  onSecim: (id) => setState(() => _kategoriId = id),
+                  onYeni: () => _kategoriEkle(profil),
+                ),
+                const _Baslik('Birim'),
+                SegmentedButton<Birim>(
+                  segments: [for (final b in Birim.values) ButtonSegment(value: b, label: Text(b.etiket))],
+                  selected: {_birim},
+                  onSelectionChanged: duzenlenebilir ? (s) => setState(() => _birim = s.first) : null,
+                ),
+                const _Baslik('KDV oranı'),
+                Wrap(spacing: 8, children: [
+                  for (final oran in _kdvOranlari)
+                    ChoiceChip(
+                      label: Text('%${sayiYaz(oran)}'),
+                      selected: _kdv == oran,
+                      onSelected: duzenlenebilir ? (_) => setState(() => _kdv = oran) : null,
+                    ),
+                ]),
+                const SizedBox(height: 16),
+                Row(children: [
+                  if (profil.rol.alisFiyatiGorur)
+                    Expanded(child: _SayiAlani(_alis, 'Alış fiyatı (₺)', etkin: duzenlenebilir)),
+                  if (profil.rol.alisFiyatiGorur && profil.rol.satisFiyatiGorur) const SizedBox(width: 12),
+                  if (profil.rol.satisFiyatiGorur)
+                    Expanded(child: _SayiAlani(_satis, 'Satış fiyatı (₺)', etkin: duzenlenebilir)),
+                ]),
+                if (profil.rol.satisFiyatiGorur) const SizedBox(height: 4),
+                const Text('Fiyatlar KDV dahil girilir.', style: TextStyle(color: Renk.soluk, fontSize: 12)),
+                const SizedBox(height: 12),
+                _SayiAlani(_kritik, 'Kritik stok seviyesi (${_birim.kisa})', etkin: duzenlenebilir,
+                    yardim: 'Stok bu miktara inince uyarı verilir'),
+                const SizedBox(height: 4),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Son kullanma tarihi takibi'),
+                  subtitle: const Text('Alışta SKT ve parti sorulur, satışta önce SKT\'si yakın olan çıkar'),
+                  value: _sktTakibi,
+                  onChanged: duzenlenebilir ? (v) => setState(() => _sktTakibi = v) : null,
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Sık kullanılan'),
+                  subtitle: const Text('Satış ekranında listenin başında gösterilir'),
+                  value: _sikKullanilan,
+                  onChanged: duzenlenebilir ? (v) => setState(() => _sikKullanilan = v) : null,
+                ),
+                const _Baslik('Barkodlar'),
+                if (_barkodlar.isEmpty)
+                  const Text('Barkod eklenmemiş. Barkodsuz ürünler isimle aranarak satılabilir.',
+                      style: TextStyle(color: Renk.soluk)),
+                for (final b in _barkodlar)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.qr_code_2),
+                    title: Text(b.barkod),
+                    subtitle: Text([
+                      if (b.carpan != 1) '1 okutma = ${sayiYaz(b.carpan)} ${_birim.kisa}',
+                      ?b.aciklama,
+                    ].join(' · ')),
+                    trailing: duzenlenebilir
+                        ? IconButton(tooltip: 'Barkodu sil', icon: const Icon(Icons.delete_outline), onPressed: () => _barkodSil(b))
+                        : null,
+                  ),
+                if (duzenlenebilir)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(onPressed: _barkodEkle, icon: const Icon(Icons.add), label: const Text('Barkod ekle')),
+                  ),
+                const SizedBox(height: 24),
+                if (duzenlenebilir)
+                  FilledButton(
+                    onPressed: _kaydediliyor ? null : () => _kaydet(profil),
+                    child: _kaydediliyor
+                        ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
+                        : const Text('Kaydet'),
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _KategoriSecimi extends ConsumerWidget {
+  const _KategoriSecimi({required this.secili, required this.etkin, required this.onSecim, required this.onYeni});
+
+  final String? secili;
+  final bool etkin;
+  final ValueChanged<String?> onSecim;
+  final VoidCallback onYeni;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final kategoriler = ref.watch(kategorilerProvider).value ?? const <Kategori>[];
+    return Row(children: [
+      Expanded(
+        child: DropdownButtonFormField<String?>(
+          initialValue: kategoriler.any((k) => k.id == secili) ? secili : null,
+          decoration: const InputDecoration(labelText: 'Kategori'),
+          items: [
+            const DropdownMenuItem(value: null, child: Text('Kategorisiz')),
+            for (final k in kategoriler) DropdownMenuItem(value: k.id, child: Text(k.ad)),
+          ],
+          onChanged: etkin ? onSecim : null,
+        ),
+      ),
+      if (etkin) IconButton(tooltip: 'Yeni kategori', onPressed: onYeni, icon: const Icon(Icons.add)),
+    ]);
+  }
+}
+
+class _SayiAlani extends StatelessWidget {
+  const _SayiAlani(this.denetleyici, this.etiket, {this.etkin = true, this.yardim});
+
+  final TextEditingController denetleyici;
+  final String etiket;
+  final bool etkin;
+  final String? yardim;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextFormField(
+      controller: denetleyici,
+      enabled: etkin,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      decoration: InputDecoration(labelText: etiket, helperText: yardim),
+      validator: (v) {
+        if (v == null || v.trim().isEmpty) return null;
+        final s = sayiOku(v);
+        if (s == null) return 'Geçerli bir sayı girin';
+        if (s < 0) return 'Negatif olamaz';
+        return null;
+      },
+    );
+  }
+}
+
+class _Baslik extends StatelessWidget {
+  const _Baslik(this.metin);
+  final String metin;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 16, bottom: 8),
+        child: Text(metin, style: const TextStyle(fontWeight: FontWeight.w600)),
+      );
+}
+
+class _Bilgi extends StatelessWidget {
+  const _Bilgi(this.metin);
+  final String metin;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(color: Renk.anaAcik, borderRadius: BorderRadius.circular(12)),
+        child: Text(metin),
+      );
+}
+
+class _BarkodPenceresi extends StatefulWidget {
+  const _BarkodPenceresi();
+
+  @override
+  State<_BarkodPenceresi> createState() => _BarkodPenceresiState();
+}
+
+class _BarkodPenceresiState extends State<_BarkodPenceresi> {
+  final _form = GlobalKey<FormState>();
+  final _barkod = TextEditingController();
+  final _carpan = TextEditingController(text: '1');
+  final _aciklama = TextEditingController();
+
+  @override
+  void dispose() {
+    _barkod.dispose();
+    _carpan.dispose();
+    _aciklama.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Barkod ekle'),
+      content: Form(
+        key: _form,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextFormField(
+            controller: _barkod,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(labelText: 'Barkod numarası'),
+            validator: (v) => (v == null || v.trim().isEmpty) ? 'Barkod gerekli' : null,
+          ),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _carpan,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(labelText: 'Bir okutmada kaç birim', helperText: 'Adet barkodu 1, koli barkodu ör. 12'),
+            validator: (v) => ((sayiOku(v ?? '') ?? 0) <= 0) ? 'Sıfırdan büyük olmalı' : null,
+          ),
+          const SizedBox(height: 12),
+          TextFormField(controller: _aciklama, decoration: const InputDecoration(labelText: 'Açıklama (ör. Koli)')),
+        ]),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Vazgeç')),
+        TextButton(
+          onPressed: () {
+            if (!_form.currentState!.validate()) return;
+            Navigator.pop(
+              context,
+              UrunBarkod(
+                barkod: _barkod.text.trim(),
+                carpan: sayiOku(_carpan.text)!,
+                aciklama: _aciklama.text.trim().isEmpty ? null : _aciklama.text.trim(),
+              ),
+            );
+          },
+          child: const Text('Ekle'),
+        ),
+      ],
+    );
+  }
+}
+
+class _MetinPenceresi extends StatefulWidget {
+  const _MetinPenceresi({required this.baslik});
+  final String baslik;
+
+  @override
+  State<_MetinPenceresi> createState() => _MetinPenceresiState();
+}
+
+class _MetinPenceresiState extends State<_MetinPenceresi> {
+  final _metin = TextEditingController();
+
+  @override
+  void dispose() {
+    _metin.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.baslik),
+      content: TextField(controller: _metin, autofocus: true, textCapitalization: TextCapitalization.sentences),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Vazgeç')),
+        TextButton(onPressed: () => Navigator.pop(context, _metin.text), child: const Text('Ekle')),
+      ],
+    );
+  }
+}

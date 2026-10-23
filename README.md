@@ -52,7 +52,7 @@ Gıda işletmelerinin **stok, son kullanma tarihi (SKT), veresiye (cari hesap) v
 
 1. [supabase.com](https://supabase.com)'da ücretsiz bir proje oluşturun.
 2. **SQL Editor**'de sırasıyla çalıştırın:
-   - `supabase/migrations/20261021000000_ilk_sema.sql`
+   - `supabase/migrations/` altındaki dosyalar, tarih sırasıyla
    - `supabase/seed/demo_veri.sql` (isteğe bağlı demo veriler)
 3. **Authentication → Users**'dan bir kullanıcı oluşturun ve `kullanici` tablosuna firmasıyla ve rolüyle ekleyin (seed dosyasının sonundaki örneğe bakın).
 

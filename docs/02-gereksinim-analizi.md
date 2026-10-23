@@ -5,8 +5,8 @@
 | Rol | Açıklama | Yetkiler |
 |---|---|---|
 | **Patron (Yönetici)** | İşletme sahibi | Her şey: tüm işlemler, raporlar, iptal, kullanıcı yönetimi, ürün fiyatları |
-| **Satış Elemanı** | Tezgâh/satış personeli | Satış, satış iadesi, tahsilat, müşteri ekleme. **Alış fiyatını ve kârı göremez** |
-| **Depocu** | Depo/mal kabul personeli | Alış, fire, sayım. **Hiçbir fiyatı ve kasayı göremez** |
+| **Satış Elemanı** | Tezgâh/satış personeli | Satış, satış iadesi, tahsilat, müşteri ekleme. **Alış fiyatını, alış işlemlerini ve kârı göremez** |
+| **Depocu** | Depo/mal kabul personeli | Alış, fire, sayım. Alış fiyatlarını yalnızca kendi girdiği alış işlemlerinde görür. **Satış fiyatını, satış işlemlerini, cari bakiyeleri ve kasayı göremez** |
 
 ## 2.2 Kullanım Durumu (Use-Case) Diyagramı
 

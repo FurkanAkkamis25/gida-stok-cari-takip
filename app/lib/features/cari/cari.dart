@@ -1,0 +1,75 @@
+enum CariTip {
+  musteri('Müşteri', 'Müşteriler'),
+  tedarikci('Tedarikçi', 'Tedarikçiler');
+
+  const CariTip(this.etiket, this.cogul);
+  final String etiket;
+  final String cogul;
+}
+
+class Cari {
+  const Cari({
+    this.id,
+    required this.tip,
+    required this.ad,
+    this.telefon,
+    this.vergiNo,
+    this.adres,
+    this.varsayilanVadeGun = 0,
+    this.notlar,
+    this.bakiye = 0,
+    this.enYakinVade,
+  });
+
+  final String? id;
+  final CariTip tip;
+  final String ad;
+  final String? telefon;
+  final String? vergiNo;
+  final String? adres;
+  final int varsayilanVadeGun;
+  final String? notlar;
+
+  /// Pozitif: cari bize borçlu (alacağımız). Negatif: biz borçluyuz.
+  final double bakiye;
+  final DateTime? enYakinVade;
+
+  bool get vadesiGecti =>
+      bakiye > 0 && enYakinVade != null && enYakinVade!.isBefore(DateTime.now());
+
+  /// cari_bakiye görünümünden (liste için)
+  factory Cari.bakiyeJson(Map<String, dynamic> j) => Cari(
+        id: j['cari_id'] as String,
+        tip: CariTip.values.byName(j['tip'] as String),
+        ad: j['ad'] as String,
+        telefon: j['telefon'] as String?,
+        bakiye: (j['bakiye'] as num).toDouble(),
+        enYakinVade: j['en_yakin_vade'] == null ? null : DateTime.parse(j['en_yakin_vade'] as String),
+      );
+
+  /// cari tablosundan (form için)
+  factory Cari.json(Map<String, dynamic> j) => Cari(
+        id: j['id'] as String,
+        tip: CariTip.values.byName(j['tip'] as String),
+        ad: j['ad'] as String,
+        telefon: j['telefon'] as String?,
+        vergiNo: j['vergi_no'] as String?,
+        adres: j['adres'] as String?,
+        varsayilanVadeGun: j['varsayilan_vade_gun'] as int,
+        notlar: j['notlar'] as String?,
+      );
+
+  Map<String, dynamic> yazilacak(String firmaId) {
+    String? bosIseNull(String? s) => (s == null || s.trim().isEmpty) ? null : s.trim();
+    return {
+      'firma_id': firmaId,
+      'tip': tip.name,
+      'ad': ad.trim(),
+      'telefon': bosIseNull(telefon),
+      'vergi_no': bosIseNull(vergiNo),
+      'adres': bosIseNull(adres),
+      'varsayilan_vade_gun': varsayilanVadeGun,
+      'notlar': bosIseNull(notlar),
+    };
+  }
+}

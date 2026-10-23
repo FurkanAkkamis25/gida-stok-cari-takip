@@ -215,7 +215,24 @@ erDiagram
 | B firması A firmasının verisini sorgular | ✅ 0 kayıt |
 | B firması A firmasına kayıt ekler / doğrudan stok yazar | ✅ RLS ile reddedildi |
 
-## 5.7 Bilinen Sınırlamalar
+## 5.7 Rol Bazlı Gizlilik (5. hafta)
 
-- **Fiyat gizleme** şu an `urun_gorunum` görünümü ve arayüz seviyesinde. Depocu API'yi doğrudan kullanırsa `urun` tablosundan fiyatları okuyabilir. Kolon bazlı yetki 5. haftada (yetkilendirme modülü) sıkılaştırılacak.
+[`20261023000000_rol_bazli_gizlilik.sql`](../supabase/migrations/20261023000000_rol_bazli_gizlilik.sql) ile fiyat gizleme arayüzden veritabanı seviyesine taşındı:
+
+| Önlem | Nasıl |
+|---|---|
+| Ürün fiyatları | `urun` tablosunda fiyat kolonlarına **kolon bazlı okuma yetkisi** verilmez; fiyatlar yalnızca role göre gizleyen `urun_gorunum` üzerinden okunur |
+| İşlemler | `islem` ve `islem_kalemi` RLS kuralları: satış elemanı yalnızca satış/satış iadesi, depocu yalnızca alış/alış iadesi işlemlerini görür |
+
+| Test | Sonuç |
+|---|---|
+| Satış elemanı `urun` tablosundan alış fiyatı sorgular | ✅ Yetki hatası |
+| Satış elemanı yalnızca satış işlemlerini görür | ✅ |
+| Depocu ürün listesinde iki fiyatı da göremez | ✅ |
+| Depocu yalnızca alış işlemlerini görür, alış yapabilir, yeni ürün ekleyebilir | ✅ |
+| Depocu mevcut ürünü değiştiremez | ✅ 0 satır güncellendi |
+| Yönetici her şeyi görür ve düzenler | ✅ |
+
+## 5.8 Bilinen Sınırlamalar
+
 - **Vade takibi** şu an carinin en yakın vadesini gösterir; ödemelerin hangi faturaya mahsup edildiği (FIFO mahsup) 7. haftada eklenecek.
