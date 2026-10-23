@@ -843,5 +843,11 @@ grant select, insert, update, delete on all tables in schema public to authentic
 grant usage, select on all sequences in schema public to authenticated;
 grant execute on all functions in schema public to authenticated;
 
+-- Bundan sonra oluşturulacak nesneler de girişsiz kullanıcıya otomatik açılmasın
+-- (Supabase panelindeki "Automatically expose new tables" ayarından bağımsız)
+alter default privileges in schema public revoke all on tables from anon, authenticated;
+alter default privileges in schema public revoke all on sequences from anon, authenticated;
+alter default privileges in schema public revoke execute on functions from anon;
+
 -- İç yardımcı fonksiyon: sadece diğer RPC'ler üzerinden çalışır
 revoke execute on function _stok_cikis(uuid, uuid, uuid, numeric, hareket_tur, uuid, fire_neden, text) from authenticated;
