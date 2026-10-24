@@ -5,6 +5,7 @@ import 'package:stok_cari/app.dart';
 import 'package:stok_cari/features/ana_sayfa/ozet.dart';
 import 'package:stok_cari/features/cari/cari.dart';
 import 'package:stok_cari/features/cari/cari_deposu.dart';
+import 'package:stok_cari/features/islem/islem_deposu.dart';
 import 'package:stok_cari/features/oturum/oturum.dart';
 import 'package:stok_cari/features/oturum/profil.dart';
 import 'package:stok_cari/features/urun/urun.dart';
@@ -41,9 +42,33 @@ final ornekCariler = [
   const Cari(id: 'c3', tip: CariTip.tedarikci, ad: 'Anadolu Süt Toptan', bakiye: -1300),
 ];
 
+const ornekBarkodlar = {
+  '8690000000011': ('u1', 1.0),
+  '8690000000028': ('u1', 12.0), // koli
+  '2700012': ('u2', 1.0), // terazi ürün kodu
+};
+
+/// Kaydedilen işlemleri ağa göndermek yerine saklar. Gerçek Supabase istemcisi oluşturmaz
+/// (istemci arka planda oturum yenileme zamanlayıcısı başlatır).
+class SahteIslemDeposu implements IslemDeposu {
+  final kaydedilenler = <Map<String, dynamic>>[];
+
+  @override
+  Future<String> kaydet(Map<String, dynamic> islem) async {
+    kaydedilenler.add(islem);
+    return 'i1';
+  }
+
+  @override
+  Future<Map<String, (String, double)>> barkodHaritasi() async => ornekBarkodlar;
+
+  @override
+  Future<void> barkodBagla(String firmaId, String urunId, String barkod) async {}
+}
+
 /// Uygulamayı Supabase'e bağlanmadan, sahte verilerle ve
 /// tipik bir Android telefon ekranında (dikey, 412×915) açar.
-Future<void> uygulamayiAc(WidgetTester tester, {Rol? rol}) async {
+Future<void> uygulamayiAc(WidgetTester tester, {Rol? rol, SahteIslemDeposu? islemDeposu}) async {
   tester.view.physicalSize = const Size(412, 915);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -57,6 +82,8 @@ Future<void> uygulamayiAc(WidgetTester tester, {Rol? rol}) async {
       urunListesiProvider.overrideWith((ref) async => ornekUrunler),
       kategorilerProvider.overrideWith((ref) async => const <Kategori>[]),
       cariListesiProvider.overrideWith((ref) async => ornekCariler),
+      barkodHaritasiProvider.overrideWith((ref) async => ornekBarkodlar),
+      islemDeposuProvider.overrideWithValue(islemDeposu ?? SahteIslemDeposu()),
     ],
     child: const StokCariApp(),
   ));

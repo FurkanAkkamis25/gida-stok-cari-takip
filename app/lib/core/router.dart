@@ -7,6 +7,8 @@ import '../features/cari/cari.dart';
 import '../features/cari/cari_formu_ekrani.dart';
 import '../features/cari/cari_listesi_ekrani.dart';
 import '../features/giris/giris_ekrani.dart';
+import '../features/islem/islem.dart';
+import '../features/islem/islem_ekrani.dart';
 import '../features/oturum/oturum.dart';
 import '../features/oturum/profil.dart';
 import '../features/urun/urun_formu_ekrani.dart';
@@ -69,10 +71,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/cari/:id', builder: (_, durum) => CariFormuEkrani(cariId: durum.pathParameters['id'])),
 
-      // Hızlı işlemler (sonraki haftalarda)
+      // Hızlı işlemler
+      GoRoute(path: '/satis', builder: (_, _) => const IslemEkrani(tip: IslemTip.satis)),
+      GoRoute(path: '/alis', builder: (_, _) => const IslemEkrani(tip: IslemTip.alis)),
       for (final (yol, baslik, hafta) in const [
-        ('/satis', 'Satış', 6),
-        ('/alis', 'Mal Geldi', 6),
         ('/tahsilat', 'Tahsilat', 7),
         ('/odeme', 'Ödeme', 7),
         ('/gider', 'Gider', 7),
