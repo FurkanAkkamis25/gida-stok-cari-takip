@@ -16,5 +16,10 @@ Future<void> main() async {
     );
   }
 
-  runApp(const ProviderScope(child: StokCariApp()));
+  runApp(ProviderScope(
+    // Riverpod 3 hatalı sorguları arka planda sessizce tekrar dener; bu sırada ekran
+    // "yükleniyor"da takılı kalır. Hatayı hemen gösterip "Tekrar dene"yi kullanıcıya bırakıyoruz.
+    retry: (_, _) => null,
+    child: const StokCariApp(),
+  ));
 }

@@ -60,12 +60,14 @@ class _GirisEkraniState extends ConsumerState<GirisEkrani> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Container(
-                        width: 72,
-                        height: 72,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(color: Renk.ana, borderRadius: BorderRadius.circular(20)),
-                        child: const Icon(Icons.storefront, color: Colors.white, size: 38),
+                      // Sütun içeriği genişliğe yaydığı için logo ortalanarak sabit boyutta tutulur
+                      Center(
+                        child: Container(
+                          width: 72,
+                          height: 72,
+                          decoration: BoxDecoration(color: Renk.ana, borderRadius: BorderRadius.circular(20)),
+                          child: const Icon(Icons.storefront, color: Colors.white, size: 38),
+                        ),
                       ),
                       const SizedBox(height: 12),
                       Text('Stok ve Cari Takip',

@@ -49,6 +49,7 @@ Future<void> uygulamayiAc(WidgetTester tester, {Rol? rol}) async {
   addTearDown(tester.view.reset);
 
   await tester.pumpWidget(ProviderScope(
+    retry: (_, _) => null,
     overrides: [
       oturumAcikProvider.overrideWithValue(rol != null),
       profilProvider.overrideWith((ref) async => rol == null ? null : profil(rol)),
