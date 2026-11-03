@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/analiz/skt_riskleri_ekrani.dart';
 import '../features/ana_sayfa/ana_sayfa_ekrani.dart';
 import '../features/cari/cari.dart';
 import '../features/cari/cari_detay_ekrani.dart';
@@ -12,6 +13,7 @@ import '../features/islem/islem.dart';
 import '../features/islem/islem_detay_ekrani.dart';
 import '../features/islem/islem_ekrani.dart';
 import '../features/islem/islem_gecmisi_ekrani.dart';
+import '../features/irsaliye/irsaliye_ekrani.dart';
 import '../features/kasa/kasa.dart';
 import '../features/kasa/kasa_islem_ekrani.dart';
 import '../features/oturum/oturum.dart';
@@ -35,11 +37,15 @@ final routerProvider = Provider<GoRouter>((ref) {
     refreshListenable: yenile,
     redirect: (_, durum) {
       final girisEkraninda = durum.matchedLocation == '/giris';
-      if (!ref.read(oturumAcikProvider)) return girisEkraninda ? null : '/giris';
+      if (!ref.read(oturumAcikProvider)) {
+        return girisEkraninda ? null : '/giris';
+      }
       if (girisEkraninda) return '/';
       // Raporlar sadece yöneticiye açık
       final rol = ref.read(profilProvider).value?.rol;
-      if (durum.matchedLocation == '/raporlar' && rol != null && rol != Rol.patron) return '/';
+      if (durum.matchedLocation == '/raporlar' && rol != null && rol != Rol.patron) {
+        return '/';
+      }
       return null;
     },
     routes: [
@@ -49,60 +55,120 @@ final routerProvider = Provider<GoRouter>((ref) {
       StatefulShellRoute.indexedStack(
         builder: (_, _, kabuk) => AnaIskelet(kabuk: kabuk),
         branches: [
-          StatefulShellBranch(routes: [
-            GoRoute(path: '/', builder: (_, _) => const AnaSayfaEkrani()),
-          ]),
-          StatefulShellBranch(routes: [
-            GoRoute(path: '/cariler', builder: (_, _) => const CariListesiEkrani()),
-          ]),
-          StatefulShellBranch(routes: [
-            GoRoute(path: '/urunler', builder: (_, _) => const UrunListesiEkrani()),
-          ]),
-          StatefulShellBranch(routes: [
-            GoRoute(
-              path: '/raporlar',
-              builder: (_, _) => const YapimAsamasinda(baslik: 'Raporlar', hafta: 10, geriVar: false),
-            ),
-          ]),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(path: '/', builder: (_, _) => const AnaSayfaEkrani()),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/cariler',
+                builder: (_, _) => const CariListesiEkrani(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/urunler',
+                builder: (_, _) => const UrunListesiEkrani(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/raporlar',
+                builder: (_, _) => const YapimAsamasinda(
+                  baslik: 'Raporlar',
+                  hafta: 10,
+                  geriVar: false,
+                ),
+              ),
+            ],
+          ),
         ],
       ),
 
-      // Kart formları (tam ekran)
-      GoRoute(path: '/urun/yeni', builder: (_, durum) => UrunFormuEkrani(barkod: durum.uri.queryParameters['barkod'])),
-      GoRoute(path: '/urun/:id', builder: (_, durum) => UrunFormuEkrani(urunId: durum.pathParameters['id'])),
-      GoRoute(
-        path: '/cari/yeni',
-        builder: (_, durum) => CariFormuEkrani(
-          tip: CariTip.values.asNameMap()[durum.uri.queryParameters['tip']] ?? CariTip.musteri,
-        ),
-      ),
-      GoRoute(path: '/cari/:id', builder: (_, durum) => CariDetayEkrani(cariId: durum.pathParameters['id']!)),
-      GoRoute(path: '/cari/:id/duzenle', builder: (_, durum) => CariFormuEkrani(cariId: durum.pathParameters['id'])),
+      // Tam ekran sayfalar: profil yüklenene kadar bekletilir
+      ShellRoute(
+        builder: (_, _, sayfa) => ProfilKapisi(child: sayfa),
+        routes: [
+          // Kart formları (tam ekran)
+          GoRoute(
+            path: '/urun/yeni',
+            builder: (_, durum) =>
+                UrunFormuEkrani(barkod: durum.uri.queryParameters['barkod']),
+          ),
+          GoRoute(
+            path: '/urun/:id',
+            builder: (_, durum) =>
+                UrunFormuEkrani(urunId: durum.pathParameters['id']),
+          ),
+          GoRoute(
+            path: '/cari/yeni',
+            builder: (_, durum) => CariFormuEkrani(
+              tip:
+                  CariTip.values
+                      .asNameMap()[durum.uri.queryParameters['tip']] ??
+                  CariTip.musteri,
+            ),
+          ),
+          GoRoute(
+            path: '/cari/:id',
+            builder: (_, durum) =>
+                CariDetayEkrani(cariId: durum.pathParameters['id']!),
+          ),
+          GoRoute(
+            path: '/cari/:id/duzenle',
+            builder: (_, durum) =>
+                CariFormuEkrani(cariId: durum.pathParameters['id']),
+          ),
 
-      // Hızlı işlemler
-      // ?cari=<id> ile önceden seçili cari (cari detayından gelindiğinde)
-      GoRoute(
-        path: '/satis',
-        builder: (_, d) => IslemEkrani(tip: IslemTip.satis, cariId: d.uri.queryParameters['cari']),
+          // Hızlı işlemler
+          // ?cari=<id> ile önceden seçili cari (cari detayından gelindiğinde)
+          GoRoute(
+            path: '/satis',
+            builder: (_, d) => IslemEkrani(
+              tip: IslemTip.satis,
+              cariId: d.uri.queryParameters['cari'],
+            ),
+          ),
+          GoRoute(
+            path: '/alis',
+            builder: (_, d) => IslemEkrani(
+              tip: IslemTip.alis,
+              cariId: d.uri.queryParameters['cari'],
+              baslangicSepeti: d.extra as List<SepetKalemi>?,
+            ),
+          ),
+          for (final tur in KasaTur.values)
+            GoRoute(
+              path: '/${tur.name}',
+              builder: (_, d) => KasaIslemEkrani(
+                tur: tur,
+                cariId: d.uri.queryParameters['cari'],
+              ),
+            ),
+          GoRoute(path: '/fire', builder: (_, _) => const FireEkrani()),
+          GoRoute(path: '/irsaliye', builder: (_, _) => const IrsaliyeEkrani()),
+          GoRoute(path: '/sayim', builder: (_, _) => const SayimEkrani()),
+          GoRoute(
+            path: '/islemler',
+            builder: (_, _) => const IslemGecmisiEkrani(),
+          ),
+          GoRoute(
+            path: '/islem/:id',
+            builder: (_, d) =>
+                IslemDetayEkrani(islemId: d.pathParameters['id']!),
+          ),
+          GoRoute(
+            path: '/skt-riskleri',
+            builder: (_, _) => const SktRiskleriEkrani(),
+          ),
+        ],
       ),
-      GoRoute(
-        path: '/alis',
-        builder: (_, d) => IslemEkrani(tip: IslemTip.alis, cariId: d.uri.queryParameters['cari']),
-      ),
-      for (final tur in KasaTur.values)
-        GoRoute(
-          path: '/${tur.name}',
-          builder: (_, d) => KasaIslemEkrani(tur: tur, cariId: d.uri.queryParameters['cari']),
-        ),
-      GoRoute(path: '/fire', builder: (_, _) => const FireEkrani()),
-      GoRoute(path: '/sayim', builder: (_, _) => const SayimEkrani()),
-      GoRoute(path: '/islemler', builder: (_, _) => const IslemGecmisiEkrani()),
-      GoRoute(path: '/islem/:id', builder: (_, d) => IslemDetayEkrani(islemId: d.pathParameters['id']!)),
-      for (final (yol, baslik, hafta) in const [
-        ('/irsaliye', 'İrsaliye Okut', 9),
-        ('/skt-riskleri', 'SKT Riskleri', 9),
-      ])
-        GoRoute(path: yol, builder: (_, _) => YapimAsamasinda(baslik: baslik, hafta: hafta)),
     ],
   );
 });

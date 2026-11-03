@@ -102,6 +102,24 @@ flowchart LR
 
 **Ölçülecek başarı metriği (11. hafta):** İrsaliye başına otomatik doğru eşleşen satır oranı; ilk irsaliyelerden sonrakilere doğru artışı.
 
+#### Uygulama (9. hafta)
+
+| Parça | Dosya |
+|---|---|
+| OCR (telefonda ML Kit; web'de devre dışı, metin yapıştırma ile denenebilir) | `app/lib/features/irsaliye/ocr*.dart` |
+| ② Satır birleştirme ve ③ alan ayrıştırma | `app/lib/features/irsaliye/irsaliye_ayristirici.dart` |
+| ④ Eşleştirme, ⑤ onay ekranı, ⑥ öğrenme | `app/lib/features/irsaliye/irsaliye_ekrani.dart` |
+
+Ayrıştırıcı kameradan bağımsızdır ve 20 birim testiyle doğrulanır. Test edilen durumlar şunlardır:
+- Ürün adındaki ölçünün ("SÜT **1 LT** … **24 AD**") miktar sanılmaması
+- Türk para biçimi (1.234,56)
+- e-İrsaliye birim kodları (C62, KGM)
+- KDV yüzdesi, iki haneli yıl ve geçersiz tarih
+- Başlık ve dip satırlarının (TOPLAM, KDV, İRSALİYE…) atlanması
+- OCR konumlarından satır birleştirme
+
+Eşleştirme sırası: barkod → bu tedarikçi için öğrenilmiş yazım → isim benzerliği. Benzerlik **0,45**'in altındaysa ürün otomatik seçilmez; kullanıcıya öneri olarak gösterilir.
+
 ### B) SKT Risk Analizi ve Talep Tahmini
 
 FEFO varsayımıyla (önce SKT'si yakın lot satılır) her lot için:

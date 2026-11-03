@@ -26,9 +26,12 @@ import 'islem_pencereleri.dart';
 ///   1) Ürün seçimi: barkod, arama, sık kullanılanlar, kategori — ya da "sadece tutar gir"
 ///   2) Ödeme: cari, ödeme yöntemi, kısmi ödeme, vade
 class IslemEkrani extends ConsumerStatefulWidget {
-  const IslemEkrani({super.key, required this.tip, this.cariId});
+  const IslemEkrani({super.key, required this.tip, this.cariId, this.baslangicSepeti});
 
   final IslemTip tip;
+
+  /// İrsaliye okumadan gelen, kullanıcının onayladığı kalemler
+  final List<SepetKalemi>? baslangicSepeti;
 
   /// Cari detayından gelindiyse ödeme adımında önceden seçili cari
   final String? cariId;
@@ -65,6 +68,7 @@ class _IslemEkraniState extends ConsumerState<IslemEkrani> {
   @override
   void initState() {
     super.initState();
+    _sepet = [...?widget.baslangicSepeti];
     if (widget.cariId != null) _onSeciliCariyiYukle();
   }
 
@@ -386,6 +390,15 @@ class _IslemEkraniState extends ConsumerState<IslemEkrani> {
                 icon: const Icon(Icons.qr_code_scanner),
               ),
             ]),
+            if (!_satis && _sepet.isEmpty) ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                icon: const Icon(Icons.document_scanner_outlined),
+                label: const Text('İrsaliyeden oku (yapay zeka)'),
+                onPressed: () => context.pushReplacement('/irsaliye'),
+              ),
+            ],
             const SizedBox(height: 8),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,

@@ -5,6 +5,7 @@ import 'package:stok_cari/app.dart';
 import 'package:stok_cari/features/ana_sayfa/ozet.dart';
 import 'package:stok_cari/features/cari/cari.dart';
 import 'package:stok_cari/features/cari/cari_deposu.dart';
+import 'package:stok_cari/features/irsaliye/irsaliye_deposu.dart';
 import 'package:stok_cari/features/islem/islem.dart';
 import 'package:stok_cari/features/islem/islem_deposu.dart';
 import 'package:stok_cari/features/kasa/kasa.dart';
@@ -167,6 +168,22 @@ class SahteKasaDeposu implements KasaDeposu {
       ];
 }
 
+/// Süt satırını %71 benzerlikle, Pirinç'i öğrenilmiş eşleşmeyle bulur; diğerlerinde aday yok
+class SahteIrsaliyeDeposu implements IrsaliyeDeposu {
+  final ogrenilenler = <(String, String, String?)>[];
+
+  @override
+  Future<List<EslesmeAdayi>> adaylar(String metin, String? tedarikciId) async {
+    if (metin.contains('SUT')) return const [EslesmeAdayi(urunId: 'u1', ad: 'Günlük Süt 1 L', skor: .71, ogrenilmis: false)];
+    if (metin.contains('PIRINC')) return const [EslesmeAdayi(urunId: 'u3', ad: 'Pirinç 1 kg', skor: 1, ogrenilmis: true)];
+    if (metin.contains('PEYNIR')) return const [EslesmeAdayi(urunId: 'u2', ad: 'Beyaz Peynir', skor: .3, ogrenilmis: false)];
+    return const [];
+  }
+
+  @override
+  Future<void> ogren(String metin, String urunId, String? tedarikciId) async => ogrenilenler.add((metin, urunId, tedarikciId));
+}
+
 /// Uygulamayı Supabase'e bağlanmadan, sahte verilerle ve
 /// tipik bir Android telefon ekranında (dikey, 412×915) açar.
 Future<void> uygulamayiAc(
@@ -175,6 +192,7 @@ Future<void> uygulamayiAc(
   SahteIslemDeposu? islemDeposu,
   SahteKasaDeposu? kasaDeposu,
   SahteStokDeposu? stokDeposu,
+  SahteIrsaliyeDeposu? irsaliyeDeposu,
 }) async {
   tester.view.physicalSize = const Size(412, 915);
   tester.view.devicePixelRatio = 1;
@@ -194,6 +212,7 @@ Future<void> uygulamayiAc(
       kasaDeposuProvider.overrideWithValue(kasaDeposu ?? SahteKasaDeposu()),
       cariDeposuProvider.overrideWithValue(SahteCariDeposu()),
       stokDeposuProvider.overrideWithValue(stokDeposu ?? SahteStokDeposu()),
+      irsaliyeDeposuProvider.overrideWithValue(irsaliyeDeposu ?? SahteIrsaliyeDeposu()),
     ],
     child: const StokCariApp(),
   ));

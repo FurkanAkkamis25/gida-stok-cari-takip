@@ -83,6 +83,32 @@ class AnaIskelet extends ConsumerWidget {
   }
 }
 
+/// Alt menü dışındaki tam ekran sayfalar (formlar, işlemler) için: profil yüklenmeden
+/// içerik gösterilmez. Sayfa doğrudan adresle açılır veya yenilenirse ekranlar
+/// profilin hazır olduğuna güvenebilir.
+class ProfilKapisi extends ConsumerWidget {
+  const ProfilKapisi({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return switch (ref.watch(profilProvider)) {
+      AsyncData(value: _?) => child,
+      AsyncData() => _Engel(
+          mesaj: 'Hesabınız henüz bir işletmeye bağlanmamış. İşletme yöneticinize başvurun.',
+          onCikis: () => ref.read(oturumServisiProvider).cikisYap(),
+        ),
+      AsyncError() => _Engel(
+          mesaj: 'Hesap bilgileri yüklenemedi.',
+          onTekrar: () => ref.invalidate(profilProvider),
+          onCikis: () => ref.read(oturumServisiProvider).cikisYap(),
+        ),
+      _ => const Scaffold(body: Center(child: CircularProgressIndicator())),
+    };
+  }
+}
+
 class _Engel extends StatelessWidget {
   const _Engel({required this.mesaj, required this.onCikis, this.onTekrar});
 
