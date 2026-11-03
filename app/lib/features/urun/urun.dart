@@ -21,6 +21,7 @@ class Urun {
     this.sktTakibi = true,
     this.sikKullanilan = false,
     this.stok = 0,
+    this.aktif = true,
   });
 
   final String? id;
@@ -37,6 +38,9 @@ class Urun {
   final bool sikKullanilan;
   final double stok;
 
+  /// false: arşivlenmiş; listelerde ve satışta görünmez, geçmişi korunur
+  final bool aktif;
+
   bool get kritikte => stok <= kritikStok;
 
   factory Urun.json(Map<String, dynamic> j) => Urun(
@@ -51,6 +55,7 @@ class Urun {
         sktTakibi: j['skt_takibi'] as bool,
         sikKullanilan: j['sik_kullanilan'] as bool,
         stok: ((j['stok'] ?? 0) as num).toDouble(),
+        aktif: (j['aktif'] ?? true) as bool,
       );
 
   /// Veritabanına yazılacak alanlar. Null fiyatlar gönderilmez (yetkisiz rol değiştiremez).

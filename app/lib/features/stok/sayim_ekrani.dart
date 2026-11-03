@@ -6,7 +6,7 @@ import '../../core/format.dart';
 import '../../core/hata.dart';
 import '../../core/theme.dart';
 import '../../shared/async_gorunum.dart';
-import '../ana_sayfa/ozet.dart';
+import '../../shared/yenile.dart';
 import '../oturum/oturum.dart';
 import '../urun/urun.dart';
 import '../urun/urun_deposu.dart';
@@ -72,9 +72,7 @@ class _SayimEkraniState extends ConsumerState<SayimEkrani> {
     await _calistir(() async {
       await ref.read(stokDeposuProvider).sayimTamamla(sayimId);
       ref.invalidate(acikSayimProvider);
-      ref.invalidate(urunListesiProvider);
-      ref.invalidate(acikLotlarProvider);
-      ref.invalidate(anaSayfaOzetiProvider);
+      verileriYenile(ref);
       if (mounted) context.pop();
     }, basari: 'Sayım tamamlandı, stoklar güncellendi');
   }

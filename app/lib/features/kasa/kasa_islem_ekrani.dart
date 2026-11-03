@@ -6,7 +6,7 @@ import '../../core/format.dart';
 import '../../core/hata.dart';
 import '../../core/theme.dart';
 import '../../shared/async_gorunum.dart';
-import '../ana_sayfa/ozet.dart';
+import '../../shared/yenile.dart';
 import '../cari/cari.dart';
 import '../cari/cari_deposu.dart';
 import '../islem/islem_pencereleri.dart';
@@ -115,9 +115,7 @@ class _KasaIslemEkraniState extends ConsumerState<KasaIslemEkrani> {
             giderKategoriId: _gider ? _kategoriId : null,
             aciklama: _aciklama.text,
           );
-      ref.invalidate(cariListesiProvider);
-      ref.invalidate(anaSayfaOzetiProvider);
-      if (_cari?.id != null) ref.invalidate(cariHareketleriProvider(_cari!.id!));
+      verileriYenile(ref);
       if (!mounted) return;
       bildir(context, '${widget.tur.baslik} kaydedildi · ${para(tutar)}');
       context.pop();

@@ -6,7 +6,7 @@ import '../../core/format.dart';
 import '../../core/hata.dart';
 import '../../core/theme.dart';
 import '../../shared/async_gorunum.dart';
-import '../ana_sayfa/ozet.dart';
+import '../../shared/yenile.dart';
 import '../cari/cari.dart';
 import '../cari/cari_deposu.dart';
 import '../oturum/oturum.dart';
@@ -26,12 +26,12 @@ import 'islem_pencereleri.dart';
 ///   1) Ürün seçimi: barkod, arama, sık kullanılanlar, kategori — ya da "sadece tutar gir"
 ///   2) Ödeme: cari, ödeme yöntemi, kısmi ödeme, vade
 class IslemEkrani extends ConsumerStatefulWidget {
-  const IslemEkrani({super.key, required this.tip, this.cariId, this.baslangicSepeti});
+  const IslemEkrani({super.key, required this.tip, this.cariId, this.taslak});
 
   final IslemTip tip;
 
-  /// İrsaliye okumadan gelen, kullanıcının onayladığı kalemler
-  final List<SepetKalemi>? baslangicSepeti;
+  /// İrsaliyeden okunan veya tekrarlanan işlemin bilgileri
+  final IslemTaslagi? taslak;
 
   /// Cari detayından gelindiyse ödeme adımında önceden seçili cari
   final String? cariId;
@@ -68,7 +68,16 @@ class _IslemEkraniState extends ConsumerState<IslemEkrani> {
   @override
   void initState() {
     super.initState();
-    _sepet = [...?widget.baslangicSepeti];
+    _sepet = [...?widget.taslak?.sepet];
+    final tutar = widget.taslak?.urunsuzTutar;
+    if (tutar != null) {
+      _urunsuz = true;
+      _adim = 1;
+      _tutar.text = sayiYaz(tutar);
+      // Cari varsa veresiye, yoksa tamamı peşin önerilir; kullanıcı değiştirebilir
+      _yontem = widget.cariId != null ? OdemeYontemi.veresiye : OdemeYontemi.nakit;
+      _odenen.text = sayiYaz(tutar);
+    }
     if (widget.cariId != null) _onSeciliCariyiYukle();
   }
 
@@ -136,7 +145,11 @@ class _IslemEkraniState extends ConsumerState<IslemEkrani> {
       final sonuc = barkodCoz(kod, harita);
       final urun = sonuc == null ? null : urunler.where((u) => u.id == sonuc.urunId).firstOrNull;
       if (!mounted) return;
-      if (urun == null) return _bilinmeyenBarkod(kod);
+      if (urun == null) {
+        // Barkod kayıtlı ama ürün listede yoksa ürün arşivlenmiştir
+        if (sonuc != null) return bildir(context, 'Bu barkod arşivlenmiş bir ürüne ait', hata: true);
+        return _bilinmeyenBarkod(kod);
+      }
       _arama.clear();
       await _urunEkle(urun, miktar: sonuc!.miktar);
     } catch (e) {
@@ -265,9 +278,7 @@ class _IslemEkraniState extends ConsumerState<IslemEkrani> {
             iskontoTutar: _iskontoTutar,
             aciklama: _aciklama.text,
           ));
-      ref.invalidate(urunListesiProvider);
-      ref.invalidate(cariListesiProvider);
-      ref.invalidate(anaSayfaOzetiProvider);
+      verileriYenile(ref);
       if (!mounted) return;
       bildir(context, '${widget.tip.baslik} kaydedildi · ${para(_genelToplam)}');
       context.pop();

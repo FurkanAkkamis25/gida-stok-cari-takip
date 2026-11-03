@@ -40,7 +40,9 @@ class _UrunAramaAlaniState extends ConsumerState<UrunAramaAlani> {
       final sonuc = barkodCoz(kod, harita);
       final urun = sonuc == null ? null : urunler.where((u) => u.id == sonuc.urunId).firstOrNull;
       if (!mounted) return;
-      if (urun == null) return bildir(context, 'Barkod tanınmadı: $kod', hata: true);
+      if (urun == null) {
+        return bildir(context, sonuc != null ? 'Bu barkod arşivlenmiş bir ürüne ait' : 'Barkod tanınmadı: $kod', hata: true);
+      }
       setState(_arama.clear);
       widget.onSec(urun, sonuc!.miktar == 1 ? null : sonuc.miktar);
     } catch (_) {

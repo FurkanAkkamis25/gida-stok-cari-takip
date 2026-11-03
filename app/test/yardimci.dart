@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:stok_cari/app.dart';
 import 'package:stok_cari/features/analiz/analiz.dart';
 import 'package:stok_cari/features/ana_sayfa/ozet.dart';
@@ -132,6 +133,44 @@ class SahteStokDeposu implements StokDeposu {
   Future<void> sayimTamamla(String sayimId) async => tamamlandi = true;
 }
 
+/// Ürün kartı işlemlerini saklar. Geçmişi olan ürünü (u1) silmeyi veritabanı gibi reddeder.
+class SahteUrunDeposu implements UrunDeposu {
+  final arsivIslemleri = <(String, bool)>[];
+  final silinenler = <String>[];
+  var arsiv = const <Urun>[Urun(id: 'u9', ad: 'Eski Ürün', aktif: false, stok: 3)];
+
+  @override
+  Future<List<Urun>> urunler() async => ornekUrunler;
+
+  @override
+  Future<List<Urun>> arsivUrunleri() async => arsiv;
+
+  @override
+  Future<Urun> urun(String id) async => [...ornekUrunler, ...arsiv].firstWhere((u) => u.id == id);
+
+  @override
+  Future<List<UrunBarkod>> barkodlar(String urunId) async => const [];
+
+  @override
+  Future<List<Kategori>> kategoriler() async => const [];
+
+  @override
+  Future<Kategori> kategoriEkle(String firmaId, String ad) async => Kategori(id: 'k', ad: ad);
+
+  @override
+  Future<String> kaydet({required String firmaId, required Urun urun, required List<UrunBarkod> barkodlar, required List<String> silinenBarkodlar}) async =>
+      urun.id ?? 'yeni';
+
+  @override
+  Future<void> aktifligiDegistir(String id, {required bool aktif}) async => arsivIslemleri.add((id, aktif));
+
+  @override
+  Future<void> sil(String id) async {
+    if (id == 'u1') throw const PostgrestException(message: 'foreign key', code: '23503');
+    silinenler.add(id);
+  }
+}
+
 class SahteCariDeposu implements CariDeposu {
   @override
   Future<List<Cari>> cariler() async => ornekCariler;
@@ -200,6 +239,7 @@ Future<void> uygulamayiAc(
   SahteKasaDeposu? kasaDeposu,
   SahteStokDeposu? stokDeposu,
   SahteIrsaliyeDeposu? irsaliyeDeposu,
+  SahteUrunDeposu? urunDeposu,
 }) async {
   tester.view.physicalSize = const Size(412, 915);
   tester.view.devicePixelRatio = 1;
@@ -220,6 +260,7 @@ Future<void> uygulamayiAc(
       islemDeposuProvider.overrideWithValue(islemDeposu ?? SahteIslemDeposu()),
       kasaDeposuProvider.overrideWithValue(kasaDeposu ?? SahteKasaDeposu()),
       cariDeposuProvider.overrideWithValue(SahteCariDeposu()),
+      urunDeposuProvider.overrideWithValue(urunDeposu ?? SahteUrunDeposu()),
       stokDeposuProvider.overrideWithValue(stokDeposu ?? SahteStokDeposu()),
       irsaliyeDeposuProvider.overrideWithValue(irsaliyeDeposu ?? SahteIrsaliyeDeposu()),
     ],

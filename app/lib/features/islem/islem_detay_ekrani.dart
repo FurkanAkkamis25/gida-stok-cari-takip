@@ -1,34 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/format.dart';
 import '../../core/hata.dart';
 import '../../core/theme.dart';
 import '../../shared/async_gorunum.dart';
-import '../ana_sayfa/ozet.dart';
-import '../cari/cari_deposu.dart';
-import '../kasa/kasa_deposu.dart';
+import '../../shared/yenile.dart';
 import '../oturum/oturum.dart';
 import '../oturum/profil.dart';
-import '../stok/stok_deposu.dart';
 import '../urun/urun.dart';
 import '../urun/urun_deposu.dart';
 import 'islem.dart';
 import 'islem_deposu.dart';
 
 final _tarihSaat = DateFormat('dd.MM.yyyy HH:mm');
-
-/// Stok, cari ve kasayı etkileyen bir işlemden sonra ekranlardaki verileri tazeler
-void islemSonrasiYenile(WidgetRef ref) {
-  ref.invalidate(urunListesiProvider);
-  ref.invalidate(acikLotlarProvider);
-  ref.invalidate(cariListesiProvider);
-  ref.invalidate(cariHareketleriProvider);
-  ref.invalidate(islemListesiProvider);
-  ref.invalidate(islemDetayProvider);
-  ref.invalidate(anaSayfaOzetiProvider);
-}
 
 /// İşlem fişi: kalemler, toplam ve iade / iptal.
 /// İptal kaydı silmez, etkilerini geri alır (yalnızca yönetici).
@@ -43,11 +30,32 @@ class IslemDetayEkrani extends ConsumerWidget {
     if (neden == null) return;
     try {
       await ref.read(islemDeposuProvider).iptalEt(islemId, neden);
-      islemSonrasiYenile(ref);
+      verileriYenile(ref);
       if (context.mounted) bildir(context, 'İşlem iptal edildi; stok ve kasa geri alındı');
     } catch (e) {
       if (context.mounted) bildir(context, hataMesaji(e), hata: true);
     }
+  }
+
+  /// Aynı işlemi yeni bir kayıt olarak hazırlar: fiyat ve miktarlar dolu gelir,
+  /// kullanıcı kontrol edip kendisi kaydeder. Arşivlenmiş ürünler atlanır.
+  Future<void> _tekrarla(BuildContext context, WidgetRef ref, IslemOzeti i, List<IslemKalemi> kalemler) async {
+    final urunler = await ref.read(urunListesiProvider.future);
+    final sepet = [
+      for (final k in kalemler)
+        if (urunler.where((u) => u.id == k.urunId).firstOrNull case final u?)
+          SepetKalemi(urun: u, miktar: k.miktar, birimFiyat: k.birimFiyat, iskontoOrani: k.iskontoOrani),
+    ];
+    if (!context.mounted) return;
+    if (kalemler.isNotEmpty && sepet.isEmpty) {
+      return bildir(context, 'Bu işlemdeki ürünler arşivlenmiş', hata: true);
+    }
+    if (sepet.length < kalemler.length) bildir(context, 'Arşivlenmiş ürünler atlandı');
+    final yol = i.tip == 'satis' ? '/satis' : '/alis';
+    await context.push(
+      '$yol${i.cariId == null ? '' : '?cari=${i.cariId}'}',
+      extra: IslemTaslagi(sepet: sepet, urunsuzTutar: kalemler.isEmpty ? i.genelToplam : null),
+    );
   }
 
   Future<void> _iade(BuildContext context, WidgetRef ref, IslemOzeti islem, List<IslemKalemi> kalemler) async {
@@ -60,7 +68,7 @@ class IslemDetayEkrani extends ConsumerWidget {
     if (iade == null) return;
     try {
       await ref.read(islemDeposuProvider).kaydet(iade);
-      islemSonrasiYenile(ref);
+      verileriYenile(ref);
       if (context.mounted) bildir(context, 'İade kaydedildi');
     } catch (e) {
       if (context.mounted) bildir(context, hataMesaji(e), hata: true);
@@ -125,6 +133,14 @@ class IslemDetayEkrani extends ConsumerWidget {
                     trailing: Text(para(k.satirToplam), style: const TextStyle(fontWeight: FontWeight.w600)),
                   ),
               const SizedBox(height: 24),
+              if ((i.tip == 'satis' || i.tip == 'alis') && iadeYetkisi) ...[
+                FilledButton.icon(
+                  icon: const Icon(Icons.repeat),
+                  label: const Text('Bu İşlemi Tekrarla'),
+                  onPressed: () => _tekrarla(context, ref, i, kalemler),
+                ),
+                const SizedBox(height: 8),
+              ],
               if (i.iadeEdilebilir && iadeYetkisi)
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),

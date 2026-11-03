@@ -157,7 +157,7 @@ class _IrsaliyeEkraniState extends ConsumerState<IrsaliyeEkrani> {
         ),
     ];
     if (!mounted) return;
-    context.pushReplacement('/alis${_tedarikci == null ? '' : '?cari=${_tedarikci!.id}'}', extra: sepet);
+    context.pushReplacement('/alis${_tedarikci == null ? '' : '?cari=${_tedarikci!.id}'}', extra: IslemTaslagi(sepet: sepet));
   }
 
   @override

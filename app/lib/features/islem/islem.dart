@@ -109,6 +109,17 @@ Map<String, dynamic> islemJson({
       if (aciklama != null && aciklama.trim().isNotEmpty) 'aciklama': aciklama.trim(),
     };
 
+/// İşlem ekranını dolu açmak için: irsaliyeden okunan kalemler veya tekrarlanan işlem.
+/// Kullanıcı her zaman kontrol edip kendisi kaydeder.
+class IslemTaslagi {
+  const IslemTaslagi({this.sepet = const [], this.urunsuzTutar});
+
+  final List<SepetKalemi> sepet;
+
+  /// Doluysa ürünsüz (sadece tutar) işlem; ekran doğrudan ödeme adımında açılır
+  final double? urunsuzTutar;
+}
+
 /// İşlem geçmişi ve detayında kullanılan tüm işlem türleri (iadeler dahil)
 const islemTurAdlari = {
   'satis': 'Satış',

@@ -14,6 +14,12 @@ final urunListesiProvider = FutureProvider<List<Urun>>((ref) {
   return ref.watch(urunDeposuProvider).urunler();
 });
 
+/// Arşivlenmiş ürünler
+final arsivUrunleriProvider = FutureProvider<List<Urun>>((ref) {
+  ref.watch(oturumAcikProvider);
+  return ref.watch(urunDeposuProvider).arsivUrunleri();
+});
+
 final kategorilerProvider = FutureProvider<List<Kategori>>((ref) {
   ref.watch(oturumAcikProvider);
   return ref.watch(urunDeposuProvider).kategoriler();
@@ -27,6 +33,18 @@ class UrunDeposu {
     final satirlar = await _db.from('urun_gorunum').select().eq('aktif', true).order('ad');
     return satirlar.map(Urun.json).toList();
   }
+
+  Future<List<Urun>> arsivUrunleri() async {
+    final satirlar = await _db.from('urun_gorunum').select().eq('aktif', false).order('ad');
+    return satirlar.map(Urun.json).toList();
+  }
+
+  /// Arşivle / arşivden çıkar (yalnızca yönetici; veritabanı kuralı)
+  Future<void> aktifligiDegistir(String id, {required bool aktif}) =>
+      _db.from('urun').update({'aktif': aktif}).eq('id', id);
+
+  /// Kalıcı siler. İşlem geçmişi olan ürünü veritabanı reddeder (23503), o ürün arşivlenir.
+  Future<void> sil(String id) => _db.from('urun').delete().eq('id', id);
 
   Future<Urun> urun(String id) async =>
       Urun.json(await _db.from('urun_gorunum').select().eq('id', id).single());

@@ -7,9 +7,8 @@ import '../../core/format.dart';
 import '../../core/hata.dart';
 import '../../core/theme.dart';
 import '../../shared/async_gorunum.dart';
-import '../ana_sayfa/ozet.dart';
+import '../../shared/yenile.dart';
 import '../urun/urun.dart';
-import '../urun/urun_deposu.dart';
 import 'stok.dart';
 import 'stok_deposu.dart';
 import 'urun_arama_alani.dart';
@@ -72,9 +71,7 @@ class _FireEkraniState extends ConsumerState<FireEkrani> {
             lotId: _lotId,
             aciklama: _aciklama.text,
           );
-      ref.invalidate(urunListesiProvider);
-      ref.invalidate(acikLotlarProvider);
-      ref.invalidate(anaSayfaOzetiProvider);
+      verileriYenile(ref);
       if (!mounted) return;
       bildir(context, 'Fire kaydedildi · ${_urun!.ad} ${_miktar.text} ${_urun!.birim.kisa}');
       context.pop();

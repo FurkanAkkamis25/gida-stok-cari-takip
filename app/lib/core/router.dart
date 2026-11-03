@@ -127,6 +127,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (_, d) => IslemEkrani(
               tip: IslemTip.satis,
               cariId: d.uri.queryParameters['cari'],
+              taslak: d.extra as IslemTaslagi?,
             ),
           ),
           GoRoute(
@@ -134,7 +135,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (_, d) => IslemEkrani(
               tip: IslemTip.alis,
               cariId: d.uri.queryParameters['cari'],
-              baslangicSepeti: d.extra as List<SepetKalemi>?,
+              taslak: d.extra as IslemTaslagi?,
             ),
           ),
           for (final tur in KasaTur.values)

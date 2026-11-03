@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/hata.dart';
 import '../../shared/async_gorunum.dart';
-import '../ana_sayfa/ozet.dart';
+import '../../shared/yenile.dart';
 import '../oturum/oturum.dart';
 import 'cari.dart';
 import 'cari_deposu.dart';
@@ -80,8 +80,7 @@ class _CariFormuEkraniState extends ConsumerState<CariFormuEkrani> {
               notlar: _notlar.text,
             ),
           );
-      ref.invalidate(cariListesiProvider);
-      ref.invalidate(anaSayfaOzetiProvider);
+      verileriYenile(ref);
       if (!mounted) return;
       bildir(context, _yeni ? '${_tip.etiket} eklendi' : 'Kayıt güncellendi');
       context.pop();

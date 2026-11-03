@@ -5,10 +5,12 @@ import 'package:go_router/go_router.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../shared/async_gorunum.dart';
+import '../oturum/oturum.dart';
+import '../oturum/profil.dart';
 import 'urun.dart';
 import 'urun_deposu.dart';
 
-enum _Filtre { tumu, kritik, sik }
+enum _Filtre { tumu, kritik, sik, arsiv }
 
 class UrunListesiEkrani extends ConsumerStatefulWidget {
   const UrunListesiEkrani({super.key});
@@ -24,6 +26,8 @@ class _UrunListesiEkraniState extends ConsumerState<UrunListesiEkrani> {
   @override
   Widget build(BuildContext context) {
     final urunler = ref.watch(urunListesiProvider);
+    final yonetici = ref.watch(profilProvider).value?.rol == Rol.patron;
+    final arsiv = yonetici ? (ref.watch(arsivUrunleriProvider).value ?? const <Urun>[]) : const <Urun>[];
 
     return Scaffold(
       appBar: AppBar(title: const Text('Ürünler')),
@@ -36,7 +40,7 @@ class _UrunListesiEkraniState extends ConsumerState<UrunListesiEkrani> {
         deger: urunler,
         tekrarDene: () => ref.invalidate(urunListesiProvider),
         veri: (liste) {
-          if (liste.isEmpty) {
+          if (liste.isEmpty && arsiv.isEmpty) {
             return const BosDurum(
               ikon: Icons.inventory_2_outlined,
               baslik: 'Henüz ürün eklenmemiş',
@@ -44,7 +48,8 @@ class _UrunListesiEkraniState extends ConsumerState<UrunListesiEkrani> {
             );
           }
           final aranan = metinSade(_arama);
-          final gorunen = liste.where((u) {
+          final kaynak = _filtre == _Filtre.arsiv ? arsiv : liste;
+          final gorunen = kaynak.where((u) {
             if (_filtre == _Filtre.kritik && !u.kritikte) return false;
             if (_filtre == _Filtre.sik && !u.sikKullanilan) return false;
             return aranan.isEmpty || metinSade(u.ad).contains(aranan);
@@ -77,6 +82,12 @@ class _UrunListesiEkraniState extends ConsumerState<UrunListesiEkrani> {
                     selected: _filtre == _Filtre.sik,
                     onSelected: (_) => setState(() => _filtre = _Filtre.sik),
                   ),
+                  if (arsiv.isNotEmpty)
+                    ChoiceChip(
+                      label: Text('Arşiv ${arsiv.length}'),
+                      selected: _filtre == _Filtre.arsiv,
+                      onSelected: (_) => setState(() => _filtre = _Filtre.arsiv),
+                    ),
                 ]),
                 const SizedBox(height: 4),
                 if (gorunen.isEmpty)

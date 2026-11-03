@@ -16,6 +16,7 @@ String hataMesaji(Object hata) {
   if (hata is PostgrestException) {
     return switch (hata.code) {
       '23505' => 'Bu kayıt zaten var (aynı ad veya barkod kullanılıyor olabilir).',
+      '23503' => 'Bu kayda bağlı işlemler olduğu için silinemez. Arşivleyebilirsiniz.',
       '42501' => 'Bu işlem için yetkiniz yok.',
       // Veritabanı fonksiyonlarının kendi Türkçe mesajları (raise exception)
       'P0001' => hata.message,

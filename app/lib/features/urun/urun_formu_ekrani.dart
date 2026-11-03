@@ -6,7 +6,8 @@ import '../../core/format.dart';
 import '../../core/hata.dart';
 import '../../core/theme.dart';
 import '../../shared/async_gorunum.dart';
-import '../ana_sayfa/ozet.dart';
+import '../../shared/yenile.dart';
+import '../islem/islem_deposu.dart';
 import '../oturum/oturum.dart';
 import '../oturum/profil.dart';
 import '../stok/stok.dart';
@@ -43,6 +44,7 @@ class _UrunFormuEkraniState extends ConsumerState<UrunFormuEkrani> {
   bool _sktTakibi = true;
   bool _sikKullanilan = false;
   double _stok = 0;
+  bool _aktif = true;
   List<UrunBarkod> _barkodlar = [];
   final List<String> _silinenBarkodlar = [];
 
@@ -71,6 +73,7 @@ class _UrunFormuEkraniState extends ConsumerState<UrunFormuEkrani> {
     _sktTakibi = u.sktTakibi;
     _sikKullanilan = u.sikKullanilan;
     _stok = u.stok;
+    _aktif = u.aktif;
     _barkodlar = barkodlar;
   }
 
@@ -104,8 +107,7 @@ class _UrunFormuEkraniState extends ConsumerState<UrunFormuEkrani> {
             barkodlar: _barkodlar,
             silinenBarkodlar: _silinenBarkodlar,
           );
-      ref.invalidate(urunListesiProvider);
-      ref.invalidate(anaSayfaOzetiProvider);
+      _listeleriYenile();
       if (!mounted) return;
       bildir(context, _yeni ? 'Ürün eklendi' : 'Ürün güncellendi');
       context.pop();
@@ -113,6 +115,73 @@ class _UrunFormuEkraniState extends ConsumerState<UrunFormuEkrani> {
       if (mounted) bildir(context, hataMesaji(e), hata: true);
     } finally {
       if (mounted) setState(() => _kaydediliyor = false);
+    }
+  }
+
+  void _listeleriYenile() {
+    verileriYenile(ref);
+    ref.invalidate(barkodHaritasiProvider);
+  }
+
+  Future<bool> _onayla(String baslik, String metin, String eylem, {bool tehlikeli = false}) async {
+    final onay = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(baslik),
+        content: Text(metin),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Vazgeç')),
+          TextButton(
+            style: tehlikeli ? TextButton.styleFrom(foregroundColor: Renk.kirmizi) : null,
+            onPressed: () => Navigator.pop(c, true),
+            child: Text(eylem),
+          ),
+        ],
+      ),
+    );
+    return onay ?? false;
+  }
+
+  Future<void> _arsivDegistir() async {
+    final arsivle = _aktif;
+    if (arsivle &&
+        !await _onayla(
+          'Ürün arşivlensin mi?',
+          '${_stok != 0 ? 'Stokta ${miktar(_stok)} ${_birim.kisa} var. ' : ''}'
+              'Arşivlenen ürün listelerde ve satışta görünmez. Geçmiş işlemleri korunur, '
+              'istediğiniz zaman arşivden çıkarabilirsiniz.',
+          'Arşivle',
+        )) {
+      return;
+    }
+    try {
+      await ref.read(urunDeposuProvider).aktifligiDegistir(widget.urunId!, aktif: !arsivle);
+      _listeleriYenile();
+      if (!mounted) return;
+      bildir(context, arsivle ? 'Ürün arşivlendi' : 'Ürün arşivden çıkarıldı');
+      context.pop();
+    } catch (e) {
+      if (mounted) bildir(context, hataMesaji(e), hata: true);
+    }
+  }
+
+  Future<void> _sil() async {
+    if (!await _onayla(
+      'Ürün kalıcı olarak silinsin mi?',
+      'Bu işlem geri alınamaz. İşlem geçmişi olan ürünler silinemez, onları arşivleyebilirsiniz.',
+      'Sil',
+      tehlikeli: true,
+    )) {
+      return;
+    }
+    try {
+      await ref.read(urunDeposuProvider).sil(widget.urunId!);
+      _listeleriYenile();
+      if (!mounted) return;
+      bildir(context, 'Ürün silindi');
+      context.pop();
+    } catch (e) {
+      if (mounted) bildir(context, hataMesaji(e), hata: true);
     }
   }
 
@@ -163,6 +232,7 @@ class _UrunFormuEkraniState extends ConsumerState<UrunFormuEkrani> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                if (!_aktif) const _Bilgi('Bu ürün arşivde. Listelerde ve satışta görünmez.'),
                 if (!duzenlenebilir) const _Bilgi('Ürün kartını yalnızca yönetici değiştirebilir.'),
                 if (!_yeni) _Bilgi('Mevcut stok: ${miktar(_stok)} ${_birim.kisa} · Stok, alış ve satış işlemleriyle değişir.'),
                 if (lotlar.isNotEmpty) ...[
@@ -270,6 +340,21 @@ class _UrunFormuEkraniState extends ConsumerState<UrunFormuEkrani> {
                         ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
                         : const Text('Kaydet'),
                   ),
+                if (!_yeni && profil.rol == Rol.patron) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                    icon: Icon(_aktif ? Icons.archive_outlined : Icons.unarchive_outlined),
+                    label: Text(_aktif ? 'Arşivle' : 'Arşivden Çıkar'),
+                    onPressed: _arsivDegistir,
+                  ),
+                  TextButton.icon(
+                    style: TextButton.styleFrom(foregroundColor: Renk.kirmizi),
+                    icon: const Icon(Icons.delete_outline),
+                    label: const Text('Kalıcı Olarak Sil'),
+                    onPressed: _sil,
+                  ),
+                ],
               ],
             ),
           );

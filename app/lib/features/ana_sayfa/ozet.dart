@@ -40,7 +40,7 @@ final anaSayfaOzetiProvider = FutureProvider<AnaSayfaOzeti>((ref) async {
     db.from('islem').select('genel_toplam').eq('tip', 'satis').eq('durum', 'aktif').gte('tarih', bugun),
     db.from('kasa_hareket').select('tutar').eq('tur', 'tahsilat').eq('durum', 'aktif').gte('tarih', bugun),
     db.from('skt_risk').select('lot_id').inFilter('risk_seviye', ['yuksek', 'suresi_gecti']),
-    db.from('urun_stok').select('miktar, kritik_stok'),
+    db.from('urun_gorunum').select('stok, kritik_stok').eq('aktif', true),
   ).wait;
 
   double topla(List<Map<String, dynamic>> satirlar, String alan) =>
@@ -55,6 +55,6 @@ final anaSayfaOzetiProvider = FutureProvider<AnaSayfaOzeti>((ref) async {
     bugunTahsilat: topla(tahsilatlar, 'tutar'),
     sktRiskliLot: riskler.length,
     vadesiGecenCari: cariler.where((c) => (c['geciken_tutar'] as num) > 0).length,
-    kritikUrun: stoklar.where((s) => (s['miktar'] as num) <= (s['kritik_stok'] as num)).length,
+    kritikUrun: stoklar.where((s) => (s['stok'] as num) <= (s['kritik_stok'] as num)).length,
   );
 });
