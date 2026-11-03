@@ -59,7 +59,7 @@ class IslemDetayEkrani extends ConsumerWidget {
   }
 
   Future<void> _iade(BuildContext context, WidgetRef ref, IslemOzeti islem, List<IslemKalemi> kalemler) async {
-    final iade = await showModalBottomSheet<Map<String, dynamic>>(
+    final iade = await showModalBottomSheet<(List<(String, double)>, bool)>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -67,7 +67,7 @@ class IslemDetayEkrani extends ConsumerWidget {
     );
     if (iade == null) return;
     try {
-      await ref.read(islemDeposuProvider).kaydet(iade);
+      await ref.read(islemDeposuProvider).iadeKaydet(islem.id, iade.$1, paraIadesi: iade.$2);
       verileriYenile(ref);
       if (context.mounted) bildir(context, 'İade kaydedildi');
     } catch (e) {
@@ -129,6 +129,7 @@ class IslemDetayEkrani extends ConsumerWidget {
                     subtitle: Text([
                       '${miktar(k.miktar)} ${k.birim.kisa} × ${para(k.birimFiyat)}',
                       if (k.iskontoOrani > 0) '%${sayiYaz(k.iskontoOrani)} iskonto',
+                      if (k.iadeEdilen > 0) '${miktar(k.iadeEdilen)} ${k.birim.kisa} iade edildi',
                     ].join(' · ')),
                     trailing: Text(para(k.satirToplam), style: const TextStyle(fontWeight: FontWeight.w600)),
                   ),
@@ -141,7 +142,7 @@ class IslemDetayEkrani extends ConsumerWidget {
                 ),
                 const SizedBox(height: 8),
               ],
-              if (i.iadeEdilebilir && iadeYetkisi)
+              if (i.iadeEdilebilir && iadeYetkisi && kalemler.any((k) => k.iadeEdilebilir > 0))
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
                   icon: const Icon(Icons.undo),
@@ -233,12 +234,13 @@ class _IadePenceresiState extends State<_IadePenceresi> {
       final k = widget.kalemler[i];
       t += (_miktarlar[i] * k.birimFiyat * (1 - k.iskontoOrani / 100) * 100).roundToDouble() / 100;
     }
-    return t;
+    // Fişin genel iskontosu da yansır; asıl hesap sunucuda aynı kuralla yapılır
+    return (t * widget.islem.odemeOrani * 100).roundToDouble() / 100;
   }
 
   void _degistir(int i, double fark) {
     final k = widget.kalemler[i];
-    setState(() => _miktarlar[i] = (_miktarlar[i] + fark).clamp(0, k.miktar).toDouble());
+    setState(() => _miktarlar[i] = (_miktarlar[i] + fark).clamp(0, k.iadeEdilebilir).toDouble());
   }
 
   @override
@@ -256,7 +258,7 @@ class _IadePenceresiState extends State<_IadePenceresi> {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(widget.kalemler[i].urunAd),
-                subtitle: Text('En fazla ${miktar(widget.kalemler[i].miktar)} ${widget.kalemler[i].birim.kisa}'),
+                subtitle: Text('En fazla ${miktar(widget.kalemler[i].iadeEdilebilir)} ${widget.kalemler[i].birim.kisa}'),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                   IconButton(tooltip: 'Azalt', onPressed: () => _degistir(i, -1), icon: const Icon(Icons.remove_circle_outline)),
                   SizedBox(
@@ -265,7 +267,7 @@ class _IadePenceresiState extends State<_IadePenceresi> {
                   ),
                   IconButton(tooltip: 'Artır', onPressed: () => _degistir(i, 1), icon: const Icon(Icons.add_circle_outline)),
                   if (widget.kalemler[i].birim != Birim.adet)
-                    TextButton(onPressed: () => _degistir(i, widget.kalemler[i].miktar), child: const Text('Tümü')),
+                    TextButton(onPressed: () => _degistir(i, widget.kalemler[i].iadeEdilebilir), child: const Text('Tümü')),
                 ]),
               ),
           ]),
@@ -289,11 +291,9 @@ class _IadePenceresiState extends State<_IadePenceresi> {
               ? null
               : () => Navigator.pop(
                     context,
-                    iadeJson(
-                      asil: widget.islem,
-                      iadeMiktarlari: [for (var i = 0; i < widget.kalemler.length; i++) (widget.kalemler[i], _miktarlar[i])],
-                      paraIadesi: _paraIadesi,
-                      toplam: _toplam,
+                    (
+                      [for (var i = 0; i < widget.kalemler.length; i++) (widget.kalemler[i].id, _miktarlar[i])],
+                      _paraIadesi,
                     ),
                   ),
           child: Text(_toplam <= 0 ? 'Miktar seçin' : 'İadeyi Kaydet · ${para(_toplam)}'),

@@ -24,32 +24,20 @@ void main() {
     });
   });
 
-  group('İade parametresi', () {
-    const kalem = IslemKalemi(
-      urunId: 'u1', urunAd: 'Süt', birim: Birim.adet, miktar: 13, birimFiyat: 40, iskontoOrani: 10, satirToplam: 468,
-    );
-
-    test('Seçilmeyen kalemler gönderilmez; fiyat ve iskonto aslındaki gibi kalır', () {
-      final asil = IslemOzeti(id: 'i', tip: 'satis', tarih: DateTime(2026, 11, 1), genelToplam: 468, iptal: false, cariId: 'c1', kalemSayisi: 2);
-      final j = iadeJson(asil: asil, iadeMiktarlari: [(kalem, 2), (kalem, 0)], paraIadesi: false, toplam: 72);
-      expect(j['tip'], 'satis_iade');
-      expect(j['cari_id'], 'c1');
-      expect(j['kalemler'], [
-        {'urun_id': 'u1', 'miktar': 2.0, 'birim_fiyat': 40.0, 'iskonto_orani': 10.0},
-      ]);
-      expect(j['odenen_tutar'], 0);
-    });
-
-    test('Para iadesinde tutar kasadan ödenir; alış iadesi alis_iade olur', () {
-      final asil = IslemOzeti(id: 'i', tip: 'alis', tarih: DateTime(2026, 11, 1), genelToplam: 100, iptal: false, kalemSayisi: 1);
-      final j = iadeJson(asil: asil, iadeMiktarlari: [(kalem, 1)], paraIadesi: true, toplam: 36);
-      expect((j['tip'], j['odenen_tutar'], j['odeme_yontemi']), ('alis_iade', 36.0, 'nakit'));
-      expect(j.containsKey('cari_id'), isFalse);
-    });
-
+  group('İade hesabı', () {
     test('Ürünsüz veya iptal edilmiş işlem iade edilemez', () {
       expect(IslemOzeti(id: 'i', tip: 'satis', tarih: DateTime(2026), genelToplam: 1, iptal: false).iadeEdilebilir, isFalse);
       expect(IslemOzeti(id: 'i', tip: 'satis', tarih: DateTime(2026), genelToplam: 1, iptal: true, kalemSayisi: 1).iadeEdilebilir, isFalse);
+    });
+
+    test('Genel iskonto ödeme oranına yansır', () {
+      expect(IslemOzeti(id: 'i', tip: 'satis', tarih: DateTime(2026), genelToplam: 900, araToplam: 1000, iptal: false).odemeOrani, .9);
+      expect(IslemOzeti(id: 'i', tip: 'satis', tarih: DateTime(2026), genelToplam: 500, araToplam: 0, iptal: false).odemeOrani, 1);
+    });
+
+    test('İade edilebilir miktardan önceki iadeler düşülür', () {
+      const k = IslemKalemi(urunId: 'u', urunAd: 'Süt', birim: Birim.adet, miktar: 13, birimFiyat: 40, iskontoOrani: 0, satirToplam: 520);
+      expect(k.iadeIle(3).iadeEdilebilir, 10);
     });
   });
 
@@ -119,17 +107,19 @@ void main() {
 
       await tester.tap(find.text('Satış · Ahmet Yılmaz'));
       await tester.pumpAndSettle();
-      expect(find.text('13 ad × 40,00 ₺'), findsOneWidget);
+      expect(find.text('13 ad × 40,00 ₺ · 3 ad iade edildi'), findsOneWidget);
 
       await tester.tap(find.text('Müşteriden İade Al'));
       await tester.pumpAndSettle();
+      expect(find.text('En fazla 10 ad'), findsOneWidget); // 13 satıldı, 3 iade edilmişti
       await tester.tap(find.byTooltip('Artır'));
       await tester.tap(find.byTooltip('Artır'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('İadeyi Kaydet · 80,00 ₺'));
       await tester.pumpAndSettle();
-      final iade = islem.kaydedilenler.single;
-      expect((iade['tip'], iade['odenen_tutar']), ('satis_iade', 0));
+      final (asil, kalemler, para) = islem.iadeler.single;
+      expect((asil, para), ('i1', false));
+      expect(kalemler, [('k1', 2.0)]);
 
       await tester.tap(find.text('İşlemi İptal Et'));
       await tester.pumpAndSettle();

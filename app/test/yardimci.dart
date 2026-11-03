@@ -93,12 +93,18 @@ class SahteIslemDeposu implements IslemDeposu {
   Future<(IslemOzeti, List<IslemKalemi>)> islemDetay(String id) async => (
         ornekSatis,
         const [
-          IslemKalemi(urunId: 'u1', urunAd: 'Günlük Süt 1 L', birim: Birim.adet, miktar: 13, birimFiyat: 40, iskontoOrani: 0, satirToplam: 520),
+          IslemKalemi(id: 'k1', iadeEdilen: 3, urunId: 'u1', urunAd: 'Günlük Süt 1 L', birim: Birim.adet, miktar: 13, birimFiyat: 40, iskontoOrani: 0, satirToplam: 520),
         ],
       );
 
   @override
   Future<void> iptalEt(String id, String neden) async => iptalEdilenler.add((id, neden));
+
+  final iadeler = <(String, List<(String, double)>, bool)>[];
+
+  @override
+  Future<void> iadeKaydet(String asilId, List<(String, double)> kalemler, {required bool paraIadesi}) async =>
+      iadeler.add((asilId, kalemler, paraIadesi));
 }
 
 /// Fire ve sayım kayıtlarını saklar; bir SKT'si geçmiş ve bir taze parti döndürür

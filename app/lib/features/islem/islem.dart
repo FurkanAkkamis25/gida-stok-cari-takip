@@ -140,9 +140,13 @@ class IslemOzeti {
     this.aciklama,
     this.iptalNedeni,
     this.kalemSayisi = 0,
+    this.araToplam,
   });
 
   final String id;
+
+  /// Genel iskontodan önceki toplam (iadede ödenen orana göre hesap için)
+  final double? araToplam;
 
   /// satis, alis, satis_iade, alis_iade
   final String tip;
@@ -154,6 +158,9 @@ class IslemOzeti {
   final String? aciklama;
   final String? iptalNedeni;
   final int kalemSayisi;
+
+  /// Fişin genel iskontosundan sonra ödenen oran (iskontosuzsa 1)
+  double get odemeOrani => (araToplam == null || araToplam == 0) ? 1 : genelToplam / araToplam!;
 
   String get tipAdi => islemTurAdlari[tip] ?? tip;
   /// Ürünsüz (sadece tutar) işlemin iade edilecek kalemi yoktur; yanlışsa iptal edilir
@@ -170,12 +177,15 @@ class IslemOzeti {
         aciklama: j['aciklama'] as String?,
         iptalNedeni: j['iptal_nedeni'] as String?,
         kalemSayisi: (j['islem_kalemi'] as List?)?.length ?? 0,
+        araToplam: (j['ara_toplam'] as num?)?.toDouble(),
       );
 }
 
 /// İşlem detayındaki bir kalem (iade için ürün kimliği ve fiyatı korunur)
 class IslemKalemi {
   const IslemKalemi({
+    this.id = '',
+    this.iadeEdilen = 0,
     required this.urunId,
     required this.urunAd,
     required this.birim,
@@ -185,6 +195,10 @@ class IslemKalemi {
     required this.satirToplam,
   });
 
+  final String id;
+
+  /// Bu kalemden daha önce iade edilen miktar
+  final double iadeEdilen;
   final String urunId;
   final String urunAd;
   final Birim birim;
@@ -193,7 +207,23 @@ class IslemKalemi {
   final double iskontoOrani;
   final double satirToplam;
 
+  double get iadeEdilebilir => miktar - iadeEdilen;
+
+  /// İade edilebilir miktarı ekleyerek kopyalar
+  IslemKalemi iadeIle(double edilen) => IslemKalemi(
+        id: id,
+        iadeEdilen: edilen,
+        urunId: urunId,
+        urunAd: urunAd,
+        birim: birim,
+        miktar: miktar,
+        birimFiyat: birimFiyat,
+        iskontoOrani: iskontoOrani,
+        satirToplam: satirToplam,
+      );
+
   factory IslemKalemi.json(Map<String, dynamic> j) => IslemKalemi(
+        id: (j['id'] ?? '') as String,
         urunId: j['urun_id'] as String,
         urunAd: j['urun']['ad'] as String,
         birim: Birim.values.byName(j['urun']['birim'] as String),
@@ -203,25 +233,3 @@ class IslemKalemi {
         satirToplam: (j['satir_toplam'] as num).toDouble(),
       );
 }
-
-/// İade parametresi: orijinal işlemin fiyat ve iskontolarıyla, seçilen miktarlarda.
-/// [paraIadesi] true ise iade tutarı kasadan ödenir / kasaya alınır;
-/// false ise yalnızca carinin bakiyesinden düşülür.
-Map<String, dynamic> iadeJson({
-  required IslemOzeti asil,
-  required List<(IslemKalemi, double)> iadeMiktarlari,
-  required bool paraIadesi,
-  required double toplam,
-}) =>
-    {
-      'tip': asil.tip == 'satis' ? 'satis_iade' : 'alis_iade',
-      'cari_id': ?asil.cariId,
-      'kalemler': [
-        for (final (k, m) in iadeMiktarlari)
-          if (m > 0)
-            {'urun_id': k.urunId, 'miktar': m, 'birim_fiyat': k.birimFiyat, 'iskonto_orani': k.iskontoOrani},
-      ],
-      'odenen_tutar': paraIadesi ? toplam : 0,
-      if (paraIadesi) 'odeme_yontemi': 'nakit',
-      'aciklama': 'İade · ${asil.tipAdi} ${asil.tarih.day}.${asil.tarih.month}.${asil.tarih.year}',
-    };
