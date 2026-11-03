@@ -157,13 +157,16 @@ class _OzetKarti extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Alacak', style: _YesilKart.etiket),
-              Text(paraKisa(ozet.alacak), style: _YesilKart.buyuk),
+              FittedBox(fit: BoxFit.scaleDown, child: Text(paraKisa(ozet.alacak), style: _YesilKart.buyuk)),
             ]),
           ),
-          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            const Text('Borç', style: _YesilKart.etiket),
-            Text(paraKisa(ozet.borc), style: _YesilKart.buyuk),
-          ]),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              const Text('Borç', style: _YesilKart.etiket),
+              FittedBox(fit: BoxFit.scaleDown, child: Text(paraKisa(ozet.borc), style: _YesilKart.buyuk)),
+            ]),
+          ),
         ],
       ),
       const Divider(color: Colors.white24, height: 24),
@@ -200,9 +203,11 @@ class _YesilKart extends StatelessWidget {
   static const buyuk = TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w700);
   static const _kalin = TextStyle(color: Colors.white, fontWeight: FontWeight.w600);
 
+  /// Tutar sığmazsa kesilmez, küçülür
   static Widget satir(String sol, String sag) => Row(children: [
         Expanded(child: Text(sol, style: etiket)),
-        Text(sag, style: _kalin),
+        const SizedBox(width: 8),
+        Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(sag, style: _kalin))),
       ]);
 
   @override
@@ -286,17 +291,26 @@ class _HizliIslemler extends StatelessWidget {
                 child: InkWell(
                   borderRadius: BorderRadius.circular(12),
                   onTap: () => context.push(yol),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(color: Renk.anaAcik, borderRadius: BorderRadius.circular(10)),
-                        child: Icon(ikon, color: Renk.ana),
+                  // Dar ekranda veya büyük yazı ayarında içerik kutuya sığacak şekilde küçülür
+                  child: Padding(
+                    padding: const EdgeInsets.all(6),
+                    child: Center(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(color: Renk.anaAcik, borderRadius: BorderRadius.circular(10)),
+                              child: Icon(ikon, color: Renk.ana),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(etiket, style: const TextStyle(fontWeight: FontWeight.w600)),
+                          ],
+                        ),
                       ),
-                      const SizedBox(height: 8),
-                      Text(etiket, style: const TextStyle(fontWeight: FontWeight.w600)),
-                    ],
+                    ),
                   ),
                 ),
               ),

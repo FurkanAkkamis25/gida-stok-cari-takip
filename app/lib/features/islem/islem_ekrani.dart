@@ -425,7 +425,11 @@ class _IslemEkraniState extends ConsumerState<IslemEkrani> {
                             ? Renk.kirmizi
                             : Renk.soluk)),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                  if (_fiyatGorunur(rol) && _varsayilanFiyat(u) > 0) Text(para(_varsayilanFiyat(u))),
+                  if (_fiyatGorunur(rol) && _varsayilanFiyat(u) > 0)
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 96),
+                      child: FittedBox(fit: BoxFit.scaleDown, child: Text(para(_varsayilanFiyat(u)))),
+                    ),
                   const SizedBox(width: 8),
                   const Icon(Icons.add_circle, color: Renk.ana),
                 ]),
@@ -433,9 +437,16 @@ class _IslemEkraniState extends ConsumerState<IslemEkrani> {
               ),
             const Divider(height: 32),
             Row(children: [
-              Text('Sepet (${_sepet.length})', style: const TextStyle(fontWeight: FontWeight.w700)),
-              const Spacer(),
-              if (_sepet.isNotEmpty) Text(para(sepetToplami(_sepet)), style: const TextStyle(fontWeight: FontWeight.w700)),
+              Expanded(
+                child: Text('Sepet (${_sepet.length})', overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
+              ),
+              if (_sepet.isNotEmpty)
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(para(sepetToplami(_sepet)), style: const TextStyle(fontWeight: FontWeight.w700)),
+                  ),
+                ),
             ]),
             if (_sepet.isEmpty)
               Padding(
@@ -481,8 +492,16 @@ class _IslemEkraniState extends ConsumerState<IslemEkrani> {
               padding: const EdgeInsets.all(16),
               child: Row(children: [
                 Text('${_sepet.length} kalem', style: const TextStyle(color: Renk.soluk)),
-                const Spacer(),
-                Text(para(_genelToplam), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(para(_genelToplam), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
+                    ),
+                  ),
+                ),
               ]),
             ),
           ),

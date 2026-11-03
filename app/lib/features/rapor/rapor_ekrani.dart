@@ -85,19 +85,15 @@ class _Icerik extends StatelessWidget {
           ),
         ),
       const SizedBox(height: 12),
-      GridView.count(
-        crossAxisCount: 2,
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        mainAxisSpacing: 10,
-        crossAxisSpacing: 10,
-        childAspectRatio: 2,
-        children: [
-          _Kutu('Stok değeri', paraKisa(r.stokDegeri), alt: 'şu an, alış fiyatıyla'),
-          _Kutu('Fire', paraKisa(r.fireTutar), alt: '${miktar(r.fireMiktar)} birim', renk: r.fireTutar > 0 ? Renk.kirmizi : null),
-          _Kutu('Nakit giriş', paraKisa(r.nakitGiris), alt: 'tahsilatlar'),
-          _Kutu('Nakit çıkış', paraKisa(r.nakitCikis), alt: 'ödemeler ve giderler'),
-        ],
+      // Sabit oranlı ızgara yerine: yükseklik içeriğe göre, aynı satırdaki kutular eşit
+      _KutuSatiri(
+        _Kutu('Stok değeri', paraKisa(r.stokDegeri), alt: 'şu an, alış fiyatıyla'),
+        _Kutu('Fire', paraKisa(r.fireTutar), alt: '${miktar(r.fireMiktar)} birim', renk: r.fireTutar > 0 ? Renk.kirmizi : null),
+      ),
+      const SizedBox(height: 10),
+      _KutuSatiri(
+        _Kutu('Nakit giriş', paraKisa(r.nakitGiris), alt: 'tahsilatlar'),
+        _Kutu('Nakit çıkış', paraKisa(r.nakitCikis), alt: 'ödemeler ve giderler'),
       ),
       const SizedBox(height: 12),
       Card(
@@ -169,6 +165,22 @@ class _KarKarti extends StatelessWidget {
       ]),
     );
   }
+}
+
+class _KutuSatiri extends StatelessWidget {
+  const _KutuSatiri(this.sol, this.sag);
+
+  final Widget sol;
+  final Widget sag;
+
+  @override
+  Widget build(BuildContext context) => IntrinsicHeight(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Expanded(child: sol),
+          const SizedBox(width: 10),
+          Expanded(child: sag),
+        ]),
+      );
 }
 
 class _Kutu extends StatelessWidget {
