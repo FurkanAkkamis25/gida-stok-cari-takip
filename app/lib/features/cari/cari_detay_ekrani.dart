@@ -177,6 +177,7 @@ class _HareketSatiri extends StatelessWidget {
     final cizili = h.iptal ? const TextStyle(decoration: TextDecoration.lineThrough, color: Renk.soluk) : null;
     return ListTile(
       contentPadding: EdgeInsets.zero,
+      onTap: h.islemId == null ? null : () => context.push('/islem/${h.islemId}'),
       title: Text(h.iptal ? '${h.baslik} (iptal)' : h.baslik, style: cizili),
       subtitle: Text([_tarihSaat.format(h.tarih), ?h.detay].join(' · ')),
       trailing: Text(

@@ -13,6 +13,9 @@ import '../oturum/oturum.dart';
 import '../oturum/profil.dart';
 import '../urun/urun.dart';
 import '../urun/urun_deposu.dart';
+import '../stok/stok.dart';
+import '../stok/stok_deposu.dart';
+import '../stok/urun_arama_alani.dart';
 import 'barkod.dart';
 import 'barkod_tarayici.dart';
 import 'islem.dart';
@@ -333,6 +336,7 @@ class _IslemEkraniState extends ConsumerState<IslemEkrani> {
   Widget _urunAdimi(Rol rol) {
     final urunler = ref.watch(urunListesiProvider);
     final kategoriler = ref.watch(kategorilerProvider).value ?? const <Kategori>[];
+    final lotlar = ref.watch(acikLotlarProvider).value ?? const <String, List<Lot>>{};
     // Barkod haritasını önceden yükle; ilk okutma beklemesin
     ref.watch(barkodHaritasiProvider);
 
@@ -402,8 +406,11 @@ class _IslemEkraniState extends ConsumerState<IslemEkrani> {
                 dense: true,
                 contentPadding: EdgeInsets.zero,
                 title: Text(u.ad, style: const TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: Text('Stok ${miktar(u.stok)} ${u.birim.kisa}',
-                    style: TextStyle(color: (_satis && u.stok <= 0) ? Renk.kirmizi : Renk.soluk)),
+                subtitle: Text(sktOzeti(u, lotlar[u.id]),
+                    style: TextStyle(
+                        color: (_satis && (u.stok <= 0 || (lotlar[u.id]?.firstOrNull?.sktGecti ?? false)))
+                            ? Renk.kirmizi
+                            : Renk.soluk)),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                   if (_fiyatGorunur(rol) && _varsayilanFiyat(u) > 0) Text(para(_varsayilanFiyat(u))),
                   const SizedBox(width: 8),

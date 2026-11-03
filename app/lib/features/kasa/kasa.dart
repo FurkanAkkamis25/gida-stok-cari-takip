@@ -39,6 +39,7 @@ class CariHareketi {
     required this.etki,
     this.detay,
     this.iptal = false,
+    this.islemId,
   });
 
   final DateTime tarih;
@@ -48,6 +49,9 @@ class CariHareketi {
   /// Carinin bakiyesine etkisi: + borcu artırır, - azaltır
   final double etki;
   final bool iptal;
+
+  /// Satış / alış / iade satırıysa işlem detayını açmak için
+  final String? islemId;
 }
 
 const _islemAdi = {
@@ -68,6 +72,7 @@ CariHareketi islemHareketi(Map<String, dynamic> j) {
     detay: j['aciklama'] as String?,
     etki: (tip == 'satis' || tip == 'alis_iade') ? tutar : -tutar,
     iptal: j['durum'] == 'iptal',
+    islemId: j['id'] as String?,
   );
 }
 

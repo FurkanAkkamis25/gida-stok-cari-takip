@@ -9,11 +9,15 @@ import '../features/cari/cari_formu_ekrani.dart';
 import '../features/cari/cari_listesi_ekrani.dart';
 import '../features/giris/giris_ekrani.dart';
 import '../features/islem/islem.dart';
+import '../features/islem/islem_detay_ekrani.dart';
 import '../features/islem/islem_ekrani.dart';
+import '../features/islem/islem_gecmisi_ekrani.dart';
 import '../features/kasa/kasa.dart';
 import '../features/kasa/kasa_islem_ekrani.dart';
 import '../features/oturum/oturum.dart';
 import '../features/oturum/profil.dart';
+import '../features/stok/fire_ekrani.dart';
+import '../features/stok/sayim_ekrani.dart';
 import '../features/urun/urun_formu_ekrani.dart';
 import '../features/urun/urun_listesi_ekrani.dart';
 import '../shared/ana_iskelet.dart';
@@ -90,9 +94,11 @@ final routerProvider = Provider<GoRouter>((ref) {
           path: '/${tur.name}',
           builder: (_, d) => KasaIslemEkrani(tur: tur, cariId: d.uri.queryParameters['cari']),
         ),
+      GoRoute(path: '/fire', builder: (_, _) => const FireEkrani()),
+      GoRoute(path: '/sayim', builder: (_, _) => const SayimEkrani()),
+      GoRoute(path: '/islemler', builder: (_, _) => const IslemGecmisiEkrani()),
+      GoRoute(path: '/islem/:id', builder: (_, d) => IslemDetayEkrani(islemId: d.pathParameters['id']!)),
       for (final (yol, baslik, hafta) in const [
-        ('/fire', 'Fire', 8),
-        ('/sayim', 'Sayım', 8),
         ('/irsaliye', 'İrsaliye Okut', 9),
         ('/skt-riskleri', 'SKT Riskleri', 9),
       ])

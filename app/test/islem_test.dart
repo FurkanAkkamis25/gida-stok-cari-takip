@@ -160,7 +160,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Tamam'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('SKT '), findsOneWidget);
+      // Sepet satırı: miktar × fiyat ve girilen SKT
+      expect(find.textContaining(RegExp(r'24 ad × 30,00 ₺ · SKT \d'), findRichText: true), findsOneWidget);
       expect(find.text('Devam · 720,00 ₺'), findsOneWidget);
 
       await tester.tap(find.text('Devam · 720,00 ₺'));

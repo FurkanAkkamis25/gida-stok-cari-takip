@@ -5,11 +5,14 @@ import 'package:stok_cari/app.dart';
 import 'package:stok_cari/features/ana_sayfa/ozet.dart';
 import 'package:stok_cari/features/cari/cari.dart';
 import 'package:stok_cari/features/cari/cari_deposu.dart';
+import 'package:stok_cari/features/islem/islem.dart';
 import 'package:stok_cari/features/islem/islem_deposu.dart';
 import 'package:stok_cari/features/kasa/kasa.dart';
 import 'package:stok_cari/features/kasa/kasa_deposu.dart';
 import 'package:stok_cari/features/oturum/oturum.dart';
 import 'package:stok_cari/features/oturum/profil.dart';
+import 'package:stok_cari/features/stok/stok.dart';
+import 'package:stok_cari/features/stok/stok_deposu.dart';
 import 'package:stok_cari/features/urun/urun.dart';
 import 'package:stok_cari/features/urun/urun_deposu.dart';
 
@@ -66,6 +69,61 @@ class SahteIslemDeposu implements IslemDeposu {
 
   @override
   Future<void> barkodBagla(String firmaId, String urunId, String barkod) async {}
+
+  final iptalEdilenler = <(String, String)>[];
+  static final ornekSatis = IslemOzeti(
+    id: 'i1', tip: 'satis', tarih: DateTime(2026, 11, 1, 10, 30), genelToplam: 520,
+    iptal: false, cariId: 'c1', cariAd: 'Ahmet Yılmaz', kalemSayisi: 1,
+  );
+
+  @override
+  Future<List<IslemOzeti>> islemler() async => [
+        ornekSatis,
+        IslemOzeti(id: 'i2', tip: 'alis', tarih: DateTime(2026, 10, 30), genelToplam: 720, iptal: true, iptalNedeni: 'yanlış giriş'),
+      ];
+
+  @override
+  Future<(IslemOzeti, List<IslemKalemi>)> islemDetay(String id) async => (
+        ornekSatis,
+        const [
+          IslemKalemi(urunId: 'u1', urunAd: 'Günlük Süt 1 L', birim: Birim.adet, miktar: 13, birimFiyat: 40, iskontoOrani: 0, satirToplam: 520),
+        ],
+      );
+
+  @override
+  Future<void> iptalEt(String id, String neden) async => iptalEdilenler.add((id, neden));
+}
+
+/// Fire ve sayım kayıtlarını saklar; bir SKT'si geçmiş ve bir taze parti döndürür
+class SahteStokDeposu implements StokDeposu {
+  final fireler = <Map<String, Object?>>[];
+  String? sayimId;
+  final sayilanlar = <String, double>{};
+  bool tamamlandi = false;
+
+  @override
+  Future<List<Lot>> acikLotlar() async => [
+        Lot(id: 'l2', urunId: 'u1', lotNo: 'L-TAZE', kalan: 50, skt: DateTime.now().add(const Duration(days: 10))),
+        Lot(id: 'l1', urunId: 'u1', lotNo: 'L-ESKI', kalan: 8, skt: DateTime(2020, 1, 1)),
+      ];
+
+  @override
+  Future<void> fireKaydet({required String urunId, required double miktar, required FireNeden neden, String? lotId, String? aciklama}) async =>
+      fireler.add({'urun': urunId, 'miktar': miktar, 'neden': neden, 'lot': lotId});
+
+  @override
+  Future<(String, List<SayimKalemi>)?> acikSayim() async => (sayimId == null || tamamlandi)
+      ? null
+      : (sayimId!, [for (final e in sayilanlar.entries) SayimKalemi(urunId: e.key, sayilan: e.value)]);
+
+  @override
+  Future<String> sayimBaslat(String firmaId) async => sayimId = 's1';
+
+  @override
+  Future<void> sayimKalemiYaz(String firmaId, String sayimId, String urunId, double sayilan) async => sayilanlar[urunId] = sayilan;
+
+  @override
+  Future<void> sayimTamamla(String sayimId) async => tamamlandi = true;
 }
 
 class SahteCariDeposu implements CariDeposu {
@@ -116,6 +174,7 @@ Future<void> uygulamayiAc(
   Rol? rol,
   SahteIslemDeposu? islemDeposu,
   SahteKasaDeposu? kasaDeposu,
+  SahteStokDeposu? stokDeposu,
 }) async {
   tester.view.physicalSize = const Size(412, 915);
   tester.view.devicePixelRatio = 1;
@@ -134,6 +193,7 @@ Future<void> uygulamayiAc(
       islemDeposuProvider.overrideWithValue(islemDeposu ?? SahteIslemDeposu()),
       kasaDeposuProvider.overrideWithValue(kasaDeposu ?? SahteKasaDeposu()),
       cariDeposuProvider.overrideWithValue(SahteCariDeposu()),
+      stokDeposuProvider.overrideWithValue(stokDeposu ?? SahteStokDeposu()),
     ],
     child: const StokCariApp(),
   ));

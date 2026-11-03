@@ -55,7 +55,7 @@ class KasaDeposu {
     final (islemler, kasa) = await (
       _db
           .from('islem')
-          .select('tip, tarih, genel_toplam, durum, aciklama, islem_kalemi(id)')
+          .select('id, tip, tarih, genel_toplam, durum, aciklama, islem_kalemi(id)')
           .eq('cari_id', cariId),
       _db.from('kasa_hareket').select('tur, tarih, tutar, yontem, durum, aciklama, islem_id').eq('cari_id', cariId),
     ).wait;

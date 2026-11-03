@@ -9,6 +9,8 @@ import '../../shared/async_gorunum.dart';
 import '../ana_sayfa/ozet.dart';
 import '../oturum/oturum.dart';
 import '../oturum/profil.dart';
+import '../stok/stok.dart';
+import '../stok/stok_deposu.dart';
 import 'urun.dart';
 import 'urun_deposu.dart';
 
@@ -145,6 +147,7 @@ class _UrunFormuEkraniState extends ConsumerState<UrunFormuEkrani> {
   Widget build(BuildContext context) {
     final profil = ref.watch(profilProvider).value!;
     final duzenlenebilir = _yeni || profil.rol == Rol.patron;
+    final lotlar = _yeni ? const <Lot>[] : (ref.watch(acikLotlarProvider).value?[widget.urunId] ?? const <Lot>[]);
 
     return Scaffold(
       appBar: AppBar(title: Text(_yeni ? 'Yeni Ürün' : 'Ürün Kartı')),
@@ -162,6 +165,24 @@ class _UrunFormuEkraniState extends ConsumerState<UrunFormuEkrani> {
               children: [
                 if (!duzenlenebilir) const _Bilgi('Ürün kartını yalnızca yönetici değiştirebilir.'),
                 if (!_yeni) _Bilgi('Mevcut stok: ${miktar(_stok)} ${_birim.kisa} · Stok, alış ve satış işlemleriyle değişir.'),
+                if (lotlar.isNotEmpty) ...[
+                  const Text('Partiler (önce çıkacak olan üstte)', style: TextStyle(fontWeight: FontWeight.w600)),
+                  for (final l in lotlar)
+                    ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(l.sktGecti ? Icons.warning_amber_rounded : Icons.inventory_2_outlined,
+                          color: l.sktGecti ? Renk.kirmizi : Renk.soluk),
+                      title: Text('${l.lotNo} · ${miktar(l.kalan)} ${_birim.kisa}'),
+                      subtitle: Text(
+                        l.skt == null
+                            ? 'SKT yok'
+                            : '${l.sktGecti ? 'SKT geçti' : 'SKT'} ${l.skt!.day.toString().padLeft(2, '0')}.${l.skt!.month.toString().padLeft(2, '0')}.${l.skt!.year}',
+                        style: TextStyle(color: l.sktGecti ? Renk.kirmizi : null),
+                      ),
+                    ),
+                  const SizedBox(height: 12),
+                ],
                 TextFormField(
                   controller: _ad,
                   enabled: duzenlenebilir,

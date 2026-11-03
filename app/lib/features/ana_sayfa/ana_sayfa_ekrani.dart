@@ -21,7 +21,14 @@ class AnaSayfaEkrani extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text(profil.firmaAd),
-        actions: [_ProfilMenusu(profil: profil)],
+        actions: [
+          IconButton(
+            tooltip: 'İşlem geçmişi',
+            icon: const Icon(Icons.history),
+            onPressed: () => context.push('/islemler'),
+          ),
+          _ProfilMenusu(profil: profil),
+        ],
       ),
       body: RefreshIndicator(
         onRefresh: () => ref.refresh(anaSayfaOzetiProvider.future),

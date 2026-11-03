@@ -251,3 +251,8 @@ erDiagram
 | Tedarikçiye 500 ₺ borç (vadesi geçmiş), 200 ₺ ödeme | Borcumuz 300 ₺, geciken 300 ₺ ✅ |
 | Müşteri borcundan fazla öder | Bakiye eksiye düşer (müşteri alacaklı), geciken 0 ✅ |
 | Satış elemanı tahsilat/gider girer, depocu giremez | ✅ |
+
+## 5.9 Bilinen Sınırlamalar
+
+- **Sayım ürün bazındadır.** Sayım farkı partisiz bir düzeltme hareketi olarak yazılır; parti bazında sayım ileride eklenebilir.
+- **İade miktarı kontrolü arayüzdedir.** İade penceresi her kalemde en fazla satılan miktar kadar iade alınmasına izin verir; aynı işlemden daha önce yapılmış iadeler henüz düşülmez.

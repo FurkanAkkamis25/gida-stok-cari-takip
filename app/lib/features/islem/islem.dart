@@ -108,3 +108,109 @@ Map<String, dynamic> islemJson({
       if (vade != null) 'vade_tarihi': tarihYaz(vade),
       if (aciklama != null && aciklama.trim().isNotEmpty) 'aciklama': aciklama.trim(),
     };
+
+/// İşlem geçmişi ve detayında kullanılan tüm işlem türleri (iadeler dahil)
+const islemTurAdlari = {
+  'satis': 'Satış',
+  'alis': 'Alış',
+  'satis_iade': 'Satış iadesi',
+  'alis_iade': 'Alış iadesi',
+};
+
+class IslemOzeti {
+  const IslemOzeti({
+    required this.id,
+    required this.tip,
+    required this.tarih,
+    required this.genelToplam,
+    required this.iptal,
+    this.cariId,
+    this.cariAd,
+    this.aciklama,
+    this.iptalNedeni,
+    this.kalemSayisi = 0,
+  });
+
+  final String id;
+
+  /// satis, alis, satis_iade, alis_iade
+  final String tip;
+  final DateTime tarih;
+  final double genelToplam;
+  final bool iptal;
+  final String? cariId;
+  final String? cariAd;
+  final String? aciklama;
+  final String? iptalNedeni;
+  final int kalemSayisi;
+
+  String get tipAdi => islemTurAdlari[tip] ?? tip;
+  /// Ürünsüz (sadece tutar) işlemin iade edilecek kalemi yoktur; yanlışsa iptal edilir
+  bool get iadeEdilebilir => !iptal && kalemSayisi > 0 && (tip == 'satis' || tip == 'alis');
+
+  factory IslemOzeti.json(Map<String, dynamic> j) => IslemOzeti(
+        id: j['id'] as String,
+        tip: j['tip'] as String,
+        tarih: DateTime.parse(j['tarih'] as String).toLocal(),
+        genelToplam: (j['genel_toplam'] as num).toDouble(),
+        iptal: j['durum'] == 'iptal',
+        cariId: j['cari_id'] as String?,
+        cariAd: (j['cari'] as Map?)?['ad'] as String?,
+        aciklama: j['aciklama'] as String?,
+        iptalNedeni: j['iptal_nedeni'] as String?,
+        kalemSayisi: (j['islem_kalemi'] as List?)?.length ?? 0,
+      );
+}
+
+/// İşlem detayındaki bir kalem (iade için ürün kimliği ve fiyatı korunur)
+class IslemKalemi {
+  const IslemKalemi({
+    required this.urunId,
+    required this.urunAd,
+    required this.birim,
+    required this.miktar,
+    required this.birimFiyat,
+    required this.iskontoOrani,
+    required this.satirToplam,
+  });
+
+  final String urunId;
+  final String urunAd;
+  final Birim birim;
+  final double miktar;
+  final double birimFiyat;
+  final double iskontoOrani;
+  final double satirToplam;
+
+  factory IslemKalemi.json(Map<String, dynamic> j) => IslemKalemi(
+        urunId: j['urun_id'] as String,
+        urunAd: j['urun']['ad'] as String,
+        birim: Birim.values.byName(j['urun']['birim'] as String),
+        miktar: (j['miktar'] as num).toDouble(),
+        birimFiyat: (j['birim_fiyat'] as num).toDouble(),
+        iskontoOrani: (j['iskonto_orani'] as num).toDouble(),
+        satirToplam: (j['satir_toplam'] as num).toDouble(),
+      );
+}
+
+/// İade parametresi: orijinal işlemin fiyat ve iskontolarıyla, seçilen miktarlarda.
+/// [paraIadesi] true ise iade tutarı kasadan ödenir / kasaya alınır;
+/// false ise yalnızca carinin bakiyesinden düşülür.
+Map<String, dynamic> iadeJson({
+  required IslemOzeti asil,
+  required List<(IslemKalemi, double)> iadeMiktarlari,
+  required bool paraIadesi,
+  required double toplam,
+}) =>
+    {
+      'tip': asil.tip == 'satis' ? 'satis_iade' : 'alis_iade',
+      'cari_id': ?asil.cariId,
+      'kalemler': [
+        for (final (k, m) in iadeMiktarlari)
+          if (m > 0)
+            {'urun_id': k.urunId, 'miktar': m, 'birim_fiyat': k.birimFiyat, 'iskonto_orani': k.iskontoOrani},
+      ],
+      'odenen_tutar': paraIadesi ? toplam : 0,
+      if (paraIadesi) 'odeme_yontemi': 'nakit',
+      'aciklama': 'İade · ${asil.tipAdi} ${asil.tarih.day}.${asil.tarih.month}.${asil.tarih.year}',
+    };
