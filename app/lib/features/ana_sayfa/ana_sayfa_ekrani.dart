@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../shared/async_gorunum.dart';
+import '../bildirim/bildirim_ekrani.dart';
 import '../oturum/oturum.dart';
 import '../oturum/profil.dart';
 import 'ozet.dart';
@@ -22,6 +23,7 @@ class AnaSayfaEkrani extends ConsumerWidget {
       appBar: AppBar(
         title: Text(profil.firmaAd),
         actions: [
+          const BildirimZili(),
           IconButton(
             tooltip: 'İşlem geçmişi',
             icon: const Icon(Icons.history),

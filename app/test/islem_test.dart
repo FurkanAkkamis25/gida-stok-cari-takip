@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stok_cari/features/islem/barkod.dart';
@@ -141,6 +143,32 @@ void main() {
       await tester.tap(find.text('Satışı Kaydet'));
       await tester.pumpAndSettle();
       expect(depo.kaydedilenler.single, allOf(containsPair('tutar', 150.0), containsPair('odenen_tutar', 150.0)));
+    });
+  });
+
+  group('İnternet kesintisi', () {
+    testWidgets('Kayıt başarısız olursa girilenler kaybolmaz, bağlantı gelince tekrar kaydedilir', (tester) async {
+      final depo = SahteIslemDeposu()..hata = TimeoutException('bağlantı yok');
+      await uygulamayiAc(tester, rol: Rol.patron, islemDeposu: depo);
+      await tester.tap(find.text('Satış'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Günlük Süt 1 L'));
+      await tester.tap(find.text('Günlük Süt 1 L'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Devam · 80,00 ₺'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Satışı Kaydet'));
+      await tester.pumpAndSettle();
+      expect(find.text('İnternet bağlantınızı kontrol edin.'), findsOneWidget);
+      // Ekran ve bilgiler yerinde
+      expect(find.text('80,00 ₺'), findsOneWidget);
+      expect(depo.kaydedilenler, isEmpty);
+
+      depo.hata = null; // bağlantı geri geldi
+      await tester.tap(find.text('Satışı Kaydet'));
+      await tester.pumpAndSettle();
+      expect((depo.kaydedilenler.single['kalemler'] as List).single, containsPair('miktar', 2.0));
     });
   });
 

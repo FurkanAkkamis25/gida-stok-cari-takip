@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../features/analiz/skt_riskleri_ekrani.dart';
 import '../features/ana_sayfa/ana_sayfa_ekrani.dart';
+import '../features/bildirim/bildirim_ekrani.dart';
 import '../features/cari/cari.dart';
 import '../features/cari/cari_detay_ekrani.dart';
 import '../features/cari/cari_formu_ekrani.dart';
@@ -18,12 +19,12 @@ import '../features/kasa/kasa.dart';
 import '../features/kasa/kasa_islem_ekrani.dart';
 import '../features/oturum/oturum.dart';
 import '../features/oturum/profil.dart';
+import '../features/rapor/rapor_ekrani.dart';
 import '../features/stok/fire_ekrani.dart';
 import '../features/stok/sayim_ekrani.dart';
 import '../features/urun/urun_formu_ekrani.dart';
 import '../features/urun/urun_listesi_ekrani.dart';
 import '../shared/ana_iskelet.dart';
-import '../shared/yapim_asamasinda.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   // Oturum veya rol değişince yönlendirme kuralları yeniden değerlendirilir
@@ -78,14 +79,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(
-                path: '/raporlar',
-                builder: (_, _) => const YapimAsamasinda(
-                  baslik: 'Raporlar',
-                  hafta: 10,
-                  geriVar: false,
-                ),
-              ),
+              GoRoute(path: '/raporlar', builder: (_, _) => const RaporEkrani()),
             ],
           ),
         ],
@@ -167,6 +161,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/skt-riskleri',
             builder: (_, _) => const SktRiskleriEkrani(),
           ),
+          GoRoute(path: '/bildirimler', builder: (_, _) => const BildirimEkrani()),
         ],
       ),
     ],

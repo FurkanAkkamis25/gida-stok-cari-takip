@@ -252,7 +252,22 @@ erDiagram
 | Müşteri borcundan fazla öder | Bakiye eksiye düşer (müşteri alacaklı), geciken 0 ✅ |
 | Satış elemanı tahsilat/gider girer, depocu giremez | ✅ |
 
-## 5.9 Bilinen Sınırlamalar
+## 5.9 Raporlar (10. hafta)
+
+[`20261105000000_rapor.sql`](../supabase/migrations/20261105000000_rapor.sql) içindeki `rapor_ozet(baslangic, bitis)` fonksiyonu dönem özetini tek seferde hesaplar. Bu fonksiyonu yalnızca yönetici çağırabilir.
+
+**Kâr hesabı:**
+- KDV hariç yapılır.
+- Fişteki genel iskonto kalemlere orantılı dağıtılır.
+- Maliyet, satılan miktar × ürünün alış fiyatıdır.
+- İadeler satıştan düşülür, iptaller hesaba katılmaz.
+- Ürünsüz satışlar ayrıca gösterilir.
+
+Elle hesaplanan bir senaryoyla doğrulandı: 14 değerin hepsi kuruşu kuruşuna tuttu, iptal edilen satış rapora girmedi, satış elemanının raporu çağırması engellendi.
+
+**Bildirimler** şu an uygulama içindedir: ana sayfadaki zil, SKT riski, vadesi geçen borç ve tükenmek üzere olan ürünler. Uygulama kapalıyken telefona bildirim (Firebase Cloud Messaging + pg_cron) için Firebase hesabı gerekir; bu adım gelecek çalışmalara bırakıldı.
+
+## 5.10 Bilinen Sınırlamalar
 
 - **Sayım ürün bazındadır.** Sayım farkı partisiz bir düzeltme hareketi olarak yazılır; parti bazında sayım ileride eklenebilir.
 - **İade miktarı kontrolü arayüzdedir.** İade penceresi her kalemde en fazla satılan miktar kadar iade alınmasına izin verir; aynı işlemden daha önce yapılmış iadeler henüz düşülmez.

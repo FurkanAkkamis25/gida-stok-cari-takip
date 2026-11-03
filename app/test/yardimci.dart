@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stok_cari/app.dart';
+import 'package:stok_cari/features/analiz/analiz.dart';
 import 'package:stok_cari/features/ana_sayfa/ozet.dart';
 import 'package:stok_cari/features/cari/cari.dart';
 import 'package:stok_cari/features/cari/cari_deposu.dart';
@@ -59,8 +60,12 @@ const ornekBarkodlar = {
 class SahteIslemDeposu implements IslemDeposu {
   final kaydedilenler = <Map<String, dynamic>>[];
 
+  /// Doluysa kayıt bu hatayla başarısız olur (ör. internet kesintisi)
+  Object? hata;
+
   @override
   Future<String> kaydet(Map<String, dynamic> islem) async {
+    if (hata != null) throw hata!;
     kaydedilenler.add(islem);
     return 'i1';
   }
@@ -189,6 +194,8 @@ class SahteIrsaliyeDeposu implements IrsaliyeDeposu {
 Future<void> uygulamayiAc(
   WidgetTester tester, {
   Rol? rol,
+  List<SktRiski> sktRiskleri = const [],
+  List<SiparisOnerisi> siparisOnerileri = const [],
   SahteIslemDeposu? islemDeposu,
   SahteKasaDeposu? kasaDeposu,
   SahteStokDeposu? stokDeposu,
@@ -207,6 +214,8 @@ Future<void> uygulamayiAc(
       urunListesiProvider.overrideWith((ref) async => ornekUrunler),
       kategorilerProvider.overrideWith((ref) async => const <Kategori>[]),
       cariListesiProvider.overrideWith((ref) async => ornekCariler),
+      sktRiskleriProvider.overrideWith((ref) async => sktRiskleri),
+      siparisOnerileriProvider.overrideWith((ref) async => siparisOnerileri),
       barkodHaritasiProvider.overrideWith((ref) async => ornekBarkodlar),
       islemDeposuProvider.overrideWithValue(islemDeposu ?? SahteIslemDeposu()),
       kasaDeposuProvider.overrideWithValue(kasaDeposu ?? SahteKasaDeposu()),
