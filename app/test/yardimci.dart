@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:stok_cari/app.dart';
 import 'package:stok_cari/features/analiz/analiz.dart';
 import 'package:stok_cari/features/ana_sayfa/ozet.dart';
+import 'package:stok_cari/features/calisan/calisan.dart';
 import 'package:stok_cari/features/cari/cari.dart';
 import 'package:stok_cari/features/cari/cari_deposu.dart';
 import 'package:stok_cari/features/irsaliye/irsaliye_deposu.dart';
@@ -177,6 +178,46 @@ class SahteUrunDeposu implements UrunDeposu {
   }
 }
 
+class SahteCalisanDeposu implements CalisanDeposu {
+  final eklenenler = <(String, String, Rol)>[];
+  final rolDegisimleri = <(String, Rol)>[];
+  final aktiflikler = <(String, bool)>[];
+  final sifreler = <(String, String)>[];
+
+  @override
+  Future<List<Calisan>> calisanlar() async => const [
+        Calisan(id: 'k1', adSoyad: 'Test Kullanıcı', rol: Rol.patron, aktif: true),
+        Calisan(id: 'k2', adSoyad: 'Ali Satış', rol: Rol.satis, aktif: true),
+        Calisan(id: 'k3', adSoyad: 'Veli Depo', rol: Rol.depo, aktif: false),
+      ];
+
+  @override
+  Future<void> ekle({required String adSoyad, required String eposta, required String sifre, required Rol rol}) async =>
+      eklenenler.add((adSoyad, eposta, rol));
+
+  @override
+  Future<void> sifreSifirla(String kullaniciId, String sifre) async => sifreler.add((kullaniciId, sifre));
+
+  @override
+  Future<void> rolDegistir(String id, Rol rol) async => rolDegisimleri.add((id, rol));
+
+  @override
+  Future<void> aktifligiDegistir(String id, {required bool aktif}) async => aktiflikler.add((id, aktif));
+}
+
+class SahteOturumServisi implements OturumServisi {
+  final yeniSifreler = <String>[];
+
+  @override
+  Future<void> girisYap(String eposta, String sifre) async {}
+
+  @override
+  Future<void> cikisYap() async {}
+
+  @override
+  Future<void> sifreDegistir(String yeniSifre) async => yeniSifreler.add(yeniSifre);
+}
+
 class SahteCariDeposu implements CariDeposu {
   @override
   Future<List<Cari>> cariler() async => ornekCariler;
@@ -246,6 +287,8 @@ Future<void> uygulamayiAc(
   SahteStokDeposu? stokDeposu,
   SahteIrsaliyeDeposu? irsaliyeDeposu,
   SahteUrunDeposu? urunDeposu,
+  SahteCalisanDeposu? calisanDeposu,
+  SahteOturumServisi? oturumServisi,
 }) async {
   tester.view.physicalSize = const Size(412, 915);
   tester.view.devicePixelRatio = 1;
@@ -266,6 +309,8 @@ Future<void> uygulamayiAc(
       islemDeposuProvider.overrideWithValue(islemDeposu ?? SahteIslemDeposu()),
       kasaDeposuProvider.overrideWithValue(kasaDeposu ?? SahteKasaDeposu()),
       cariDeposuProvider.overrideWithValue(SahteCariDeposu()),
+      calisanDeposuProvider.overrideWithValue(calisanDeposu ?? SahteCalisanDeposu()),
+      oturumServisiProvider.overrideWithValue(oturumServisi ?? SahteOturumServisi()),
       urunDeposuProvider.overrideWithValue(urunDeposu ?? SahteUrunDeposu()),
       stokDeposuProvider.overrideWithValue(stokDeposu ?? SahteStokDeposu()),
       irsaliyeDeposuProvider.overrideWithValue(irsaliyeDeposu ?? SahteIrsaliyeDeposu()),

@@ -37,4 +37,6 @@ class OturumServisi {
       _istemci.auth.signInWithPassword(email: eposta.trim(), password: sifre);
 
   Future<void> cikisYap() => _istemci.auth.signOut();
+
+  Future<void> sifreDegistir(String yeniSifre) => _istemci.auth.updateUser(UserAttributes(password: yeniSifre));
 }

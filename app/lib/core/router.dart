@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../features/analiz/skt_riskleri_ekrani.dart';
 import '../features/ana_sayfa/ana_sayfa_ekrani.dart';
 import '../features/bildirim/bildirim_ekrani.dart';
+import '../features/calisan/calisanlar_ekrani.dart';
 import '../features/cari/cari.dart';
 import '../features/cari/cari_detay_ekrani.dart';
 import '../features/cari/cari_formu_ekrani.dart';
@@ -44,7 +45,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (girisEkraninda) return '/';
       // Raporlar sadece yöneticiye açık
       final rol = ref.read(profilProvider).value?.rol;
-      if (durum.matchedLocation == '/raporlar' && rol != null && rol != Rol.patron) {
+      const yoneticiEkranlari = {'/raporlar', '/calisanlar'};
+      if (yoneticiEkranlari.contains(durum.matchedLocation) && rol != null && rol != Rol.patron) {
         return '/';
       }
       return null;
@@ -162,6 +164,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/skt-riskleri',
             builder: (_, _) => const SktRiskleriEkrani(),
           ),
+          GoRoute(path: '/calisanlar', builder: (_, _) => const CalisanlarEkrani()),
           GoRoute(path: '/bildirimler', builder: (_, _) => const BildirimEkrani()),
         ],
       ),

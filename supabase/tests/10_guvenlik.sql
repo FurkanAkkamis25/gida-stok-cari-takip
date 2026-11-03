@@ -77,7 +77,23 @@ select pg_temp.dene('Patron denetim kaydını siler', :A, $$delete from denetim_
 select pg_temp.dene('Patron stok hareketi uydurur', :A, $$insert into stok_hareket (firma_id,urun_id,miktar,tur) values ('a0000000-0000-0000-0000-000000000000','a1000000-0000-0000-0000-000000000000',5,'alis')$$);
 select pg_temp.dene('Patron işlem kaydını doğrudan siler', :A, $$delete from islem$$);
 
+\echo '--- Çalışan yönetimi'
+select pg_temp.dene('Tek patron kendini kapatır', :A, $$update kullanici set aktif=false where id='00000000-0000-0000-0000-0000000000a1'$$);
+select pg_temp.dene('Tek patron kendi rolünü düşürür', :A, $$update kullanici set rol='depo' where id='00000000-0000-0000-0000-0000000000a1'$$);
+select pg_temp.dene('Tek patron kendini siler', :A, $$delete from kullanici where id='00000000-0000-0000-0000-0000000000a1'$$);
+select pg_temp.dene('Satış elemanı çalışanı kapatır', :S, $$update kullanici set aktif=false where id='00000000-0000-0000-0000-0000000000a3'$$);
+
 \echo '--- Girişsiz kullanıcı'
 select pg_temp.dene('Hesabı firmaya bağlı olmayan kullanıcı satış yapar', '00000000-0000-0000-0000-000000000099', $$select islem_kaydet('{"tip":"satis","tutar":5}')$$);
 select pg_temp.dene('Hesabı firmaya bağlı olmayan kullanıcı kendini patron yapar', '00000000-0000-0000-0000-000000000099', $$insert into kullanici (id,firma_id,ad_soyad,rol) values ('00000000-0000-0000-0000-000000000099','a0000000-0000-0000-0000-000000000000','x','patron')$$);
+
+\echo '--- Olması gerekenler (TAMAM beklenir)'
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
+set local role authenticated;
+update kullanici set aktif=false where id='00000000-0000-0000-0000-0000000000a3';
+select case when (select aktif from kullanici where id='00000000-0000-0000-0000-0000000000a3') then 'ACIK        Patron çalışanı kapatamadı' else 'TAMAM       Patron çalışanı kapatır' end;
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a3';
+select case when aktif_firma_id() is null then 'TAMAM       Kapatılan çalışanın erişimi anında biter' else 'ACIK        Kapatılan çalışan hâlâ firmayı görüyor' end;
+select case when (select count(*) from urun) = 0 then 'TAMAM       Kapatılan çalışan ürünleri göremez' else 'ACIK        Kapatılan çalışan ürünleri görüyor' end;
+reset role;
 rollback;

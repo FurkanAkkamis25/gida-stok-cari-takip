@@ -51,7 +51,7 @@ class AnaIskelet extends ConsumerWidget {
     return switch (profil) {
       AsyncData(value: final p?) => _iskelet(p.rol),
       AsyncData() => _Engel(
-          mesaj: 'Hesabınız henüz bir işletmeye bağlanmamış. İşletme yöneticinize başvurun.',
+          mesaj: 'Hesabınız bir işletmeye bağlı değil veya kapatılmış. İşletme yöneticinize başvurun.',
           onCikis: () => ref.read(oturumServisiProvider).cikisYap(),
         ),
       AsyncError(:final error) => _Engel(
@@ -96,7 +96,7 @@ class ProfilKapisi extends ConsumerWidget {
     return switch (ref.watch(profilProvider)) {
       AsyncData(value: _?) => child,
       AsyncData() => _Engel(
-          mesaj: 'Hesabınız henüz bir işletmeye bağlanmamış. İşletme yöneticinize başvurun.',
+          mesaj: 'Hesabınız bir işletmeye bağlı değil veya kapatılmış. İşletme yöneticinize başvurun.',
           onCikis: () => ref.read(oturumServisiProvider).cikisYap(),
         ),
       AsyncError() => _Engel(

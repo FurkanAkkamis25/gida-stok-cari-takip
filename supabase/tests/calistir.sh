@@ -12,9 +12,9 @@ P -v ON_ERROR_STOP=1 < supabase/tests/00_supabase_taklidi.sql
 for f in supabase/migrations/*.sql; do P -v ON_ERROR_STOP=1 < "$f" >/dev/null || { echo "GOC HATASI: $f"; exit 1; }; done
 
 echo "##### Güvenlik"
-G=$(P < supabase/tests/10_guvenlik.sql 2>&1 | grep -E "ACIK|ENGELLENDI|ERROR")
+G=$(P < supabase/tests/10_guvenlik.sql 2>&1 | grep -E "ACIK|ENGELLENDI|TAMAM|ERROR")
 echo "$G" | cut -c1-90
-A=$(echo "$G" | grep -c "^ACIK")
+A=$(echo "$G" | grep -cE "^ACIK|ERROR")
 
 echo "##### İade"
 I=$(P < supabase/tests/20_iade.sql 2>&1)

@@ -5,7 +5,9 @@ import 'package:go_router/go_router.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../shared/async_gorunum.dart';
+import '../../core/hata.dart';
 import '../bildirim/bildirim_ekrani.dart';
+import '../calisan/calisanlar_ekrani.dart';
 import '../oturum/oturum.dart';
 import '../oturum/profil.dart';
 import 'ozet.dart';
@@ -111,6 +113,17 @@ class _ProfilMenusu extends ConsumerWidget {
   const _ProfilMenusu({required this.profil});
   final Profil profil;
 
+  Future<void> _sifreDegistir(BuildContext context, WidgetRef ref) async {
+    final sifre = await sifreSor(context, baslik: 'Şifremi değiştir');
+    if (sifre == null) return;
+    try {
+      await ref.read(oturumServisiProvider).sifreDegistir(sifre);
+      if (context.mounted) bildir(context, 'Şifreniz değiştirildi');
+    } catch (e) {
+      if (context.mounted) bildir(context, hataMesaji(e), hata: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return PopupMenuButton<void>(
@@ -131,6 +144,23 @@ class _ProfilMenusu extends ConsumerWidget {
           ),
         ),
         const PopupMenuDivider(),
+        if (profil.rol == Rol.patron)
+          PopupMenuItem(
+            onTap: () => context.push('/calisanlar'),
+            child: const ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.group_outlined),
+              title: Text('Çalışanlar'),
+            ),
+          ),
+        PopupMenuItem(
+          onTap: () => _sifreDegistir(context, ref),
+          child: const ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.lock_outline),
+            title: Text('Şifremi değiştir'),
+          ),
+        ),
         PopupMenuItem(
           onTap: () => ref.read(oturumServisiProvider).cikisYap(),
           child: const ListTile(
