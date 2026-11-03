@@ -6,6 +6,8 @@ import 'package:stok_cari/features/ana_sayfa/ozet.dart';
 import 'package:stok_cari/features/cari/cari.dart';
 import 'package:stok_cari/features/cari/cari_deposu.dart';
 import 'package:stok_cari/features/islem/islem_deposu.dart';
+import 'package:stok_cari/features/kasa/kasa.dart';
+import 'package:stok_cari/features/kasa/kasa_deposu.dart';
 import 'package:stok_cari/features/oturum/oturum.dart';
 import 'package:stok_cari/features/oturum/profil.dart';
 import 'package:stok_cari/features/urun/urun.dart';
@@ -37,7 +39,7 @@ final ornekUrunler = [
 ];
 
 final ornekCariler = [
-  Cari(id: 'c1', tip: CariTip.musteri, ad: 'Ahmet Yılmaz', bakiye: 965, enYakinVade: DateTime(2020, 1, 1)),
+  Cari(id: 'c1', tip: CariTip.musteri, ad: 'Ahmet Yılmaz', bakiye: 965, enYakinVade: DateTime(2020, 1, 1), gecikenTutar: 500),
   const Cari(id: 'c2', tip: CariTip.musteri, ad: 'Köşe Kafe', bakiye: 0),
   const Cari(id: 'c3', tip: CariTip.tedarikci, ad: 'Anadolu Süt Toptan', bakiye: -1300),
 ];
@@ -66,9 +68,55 @@ class SahteIslemDeposu implements IslemDeposu {
   Future<void> barkodBagla(String firmaId, String urunId, String barkod) async {}
 }
 
+class SahteCariDeposu implements CariDeposu {
+  @override
+  Future<List<Cari>> cariler() async => ornekCariler;
+
+  @override
+  Future<Cari> cari(String id) async => ornekCariler.firstWhere((c) => c.id == id);
+
+  @override
+  Future<String> kaydet(String firmaId, Cari cari) async => cari.id ?? 'yeni';
+}
+
+/// Kasa kayıtlarını saklar; Ahmet Yılmaz için örnek hareket geçmişi döndürür
+class SahteKasaDeposu implements KasaDeposu {
+  final kaydedilenler = <Map<String, Object?>>[];
+
+  @override
+  Future<void> kaydet({
+    required String firmaId,
+    required KasaTur tur,
+    required double tutar,
+    required KasaYontemi yontem,
+    String? cariId,
+    String? giderKategoriId,
+    String? aciklama,
+  }) async =>
+      kaydedilenler.add({'tur': tur, 'tutar': tutar, 'yontem': yontem, 'cari': cariId, 'kategori': giderKategoriId});
+
+  @override
+  Future<List<GiderKategori>> giderKategorileri() async =>
+      const [GiderKategori(id: 'g1', ad: 'Kira'), GiderKategori(id: 'g2', ad: 'Elektrik / Su')];
+
+  @override
+  Future<GiderKategori> giderKategorisiEkle(String firmaId, String ad) async => GiderKategori(id: 'g9', ad: ad);
+
+  @override
+  Future<List<CariHareketi>> cariHareketleri(String cariId) async => [
+        CariHareketi(tarih: DateTime(2026, 10, 20), baslik: 'Tahsilat · nakit', etki: -200),
+        CariHareketi(tarih: DateTime(2026, 10, 18), baslik: 'Satış · ürünsüz', etki: 500),
+      ];
+}
+
 /// Uygulamayı Supabase'e bağlanmadan, sahte verilerle ve
 /// tipik bir Android telefon ekranında (dikey, 412×915) açar.
-Future<void> uygulamayiAc(WidgetTester tester, {Rol? rol, SahteIslemDeposu? islemDeposu}) async {
+Future<void> uygulamayiAc(
+  WidgetTester tester, {
+  Rol? rol,
+  SahteIslemDeposu? islemDeposu,
+  SahteKasaDeposu? kasaDeposu,
+}) async {
   tester.view.physicalSize = const Size(412, 915);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -84,6 +132,8 @@ Future<void> uygulamayiAc(WidgetTester tester, {Rol? rol, SahteIslemDeposu? isle
       cariListesiProvider.overrideWith((ref) async => ornekCariler),
       barkodHaritasiProvider.overrideWith((ref) async => ornekBarkodlar),
       islemDeposuProvider.overrideWithValue(islemDeposu ?? SahteIslemDeposu()),
+      kasaDeposuProvider.overrideWithValue(kasaDeposu ?? SahteKasaDeposu()),
+      cariDeposuProvider.overrideWithValue(SahteCariDeposu()),
     ],
     child: const StokCariApp(),
   ));

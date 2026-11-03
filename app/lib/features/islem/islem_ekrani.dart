@@ -23,9 +23,12 @@ import 'islem_pencereleri.dart';
 ///   1) Ürün seçimi: barkod, arama, sık kullanılanlar, kategori — ya da "sadece tutar gir"
 ///   2) Ödeme: cari, ödeme yöntemi, kısmi ödeme, vade
 class IslemEkrani extends ConsumerStatefulWidget {
-  const IslemEkrani({super.key, required this.tip});
+  const IslemEkrani({super.key, required this.tip, this.cariId});
 
   final IslemTip tip;
+
+  /// Cari detayından gelindiyse ödeme adımında önceden seçili cari
+  final String? cariId;
 
   @override
   ConsumerState<IslemEkrani> createState() => _IslemEkraniState();
@@ -55,6 +58,18 @@ class _IslemEkraniState extends ConsumerState<IslemEkrani> {
   bool _kaydediliyor = false;
 
   bool get _satis => widget.tip == IslemTip.satis;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.cariId != null) _onSeciliCariyiYukle();
+  }
+
+  Future<void> _onSeciliCariyiYukle() async {
+    final cariler = await ref.read(cariListesiProvider.future);
+    final c = cariler.where((c) => c.id == widget.cariId).firstOrNull;
+    if (c != null && mounted) await _cariyiSec(c);
+  }
 
   @override
   void dispose() {
@@ -174,7 +189,10 @@ class _IslemEkraniState extends ConsumerState<IslemEkrani> {
 
   Future<void> _cariSec() async {
     final secilen = await cariSec(context, widget.tip.cariTipi);
-    if (secilen == null) return;
+    if (secilen != null) await _cariyiSec(secilen);
+  }
+
+  Future<void> _cariyiSec(Cari secilen) async {
     setState(() => _cari = secilen);
     try {
       final tam = await ref.read(cariDeposuProvider).cari(secilen.id!);

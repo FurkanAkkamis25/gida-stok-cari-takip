@@ -18,13 +18,17 @@ String miktar(num deger) => _miktar.format(deger);
 /// Form alanına yazılacak hali, binlik ayraçsız: 12.5 -> "12,5"
 String sayiYaz(num? deger) => deger == null ? '' : _sade.format(deger);
 
-/// Kullanıcının girdiği sayıyı okur: "1.234,50", "1234,5" ve "1234.5" kabul edilir.
+/// Kullanıcının girdiği sayıyı okur: "1.234,50", "1234,5", "1.500" (bin beş yüz) ve "1234.5" kabul edilir.
 /// Boş veya geçersizse null.
 double? sayiOku(String metin) {
   var s = metin.trim().replaceAll(' ', '').replaceAll('₺', '');
   if (s.isEmpty) return null;
   if (s.contains(',')) {
+    // Türk biçimi: nokta binlik, virgül ondalık
     s = s.replaceAll('.', '').replaceAll(',', '.');
+  } else if (RegExp(r'^\d{1,3}(\.\d{3})+$').hasMatch(s)) {
+    // Virgülsüz ve noktadan sonra hep üçlü gruplar: "1.500", "12.345.678" -> binlik ayırıcı
+    s = s.replaceAll('.', '');
   }
   return double.tryParse(s);
 }

@@ -51,6 +51,8 @@ class _CariFormuEkraniState extends ConsumerState<CariFormuEkrani> {
     _adres.text = c.adres ?? '';
     _vade.text = '${c.varsayilanVadeGun}';
     _notlar.text = c.notlar ?? '';
+    // Başlık (Müşteri / Tedarikçi Kartı) form dışında; yüklenen türle yenilensin
+    if (mounted) setState(() {});
   }
 
   @override

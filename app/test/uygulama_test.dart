@@ -163,6 +163,10 @@ void main() {
       expect(sayiOku('1.234,50'), 1234.5);
       expect(sayiOku('1234,5'), 1234.5);
       expect(sayiOku('1234.5'), 1234.5);
+      expect(sayiOku('1.500'), 1500); // Türkiye'de nokta binlik ayırıcıdır
+      expect(sayiOku('12.345.678'), 12345678);
+      expect(sayiOku('1.5'), 1.5);
+      expect(sayiOku('12.50'), 12.5);
       expect(sayiOku(' 40 ₺'), 40);
       expect(sayiOku(''), isNull);
       expect(sayiOku('abc'), isNull);

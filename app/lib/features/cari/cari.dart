@@ -19,6 +19,7 @@ class Cari {
     this.notlar,
     this.bakiye = 0,
     this.enYakinVade,
+    this.gecikenTutar = 0,
   });
 
   final String? id;
@@ -32,10 +33,14 @@ class Cari {
 
   /// Pozitif: cari bize borçlu (alacağımız). Negatif: biz borçluyuz.
   final double bakiye;
+
+  /// Açık (ödenmemiş) faturaların en yakın vadesi
   final DateTime? enYakinVade;
 
-  bool get vadesiGecti =>
-      bakiye > 0 && enYakinVade != null && enYakinVade!.isBefore(DateTime.now());
+  /// Vadesi geçmiş açık tutar (ödemeler en eski borçtan düşülerek hesaplanır)
+  final double gecikenTutar;
+
+  bool get vadesiGecti => gecikenTutar > 0;
 
   /// cari_bakiye görünümünden (liste için)
   factory Cari.bakiyeJson(Map<String, dynamic> j) => Cari(
@@ -45,6 +50,7 @@ class Cari {
         telefon: j['telefon'] as String?,
         bakiye: (j['bakiye'] as num).toDouble(),
         enYakinVade: j['en_yakin_vade'] == null ? null : DateTime.parse(j['en_yakin_vade'] as String),
+        gecikenTutar: ((j['geciken_tutar'] ?? 0) as num).toDouble(),
       );
 
   /// cari tablosundan (form için)

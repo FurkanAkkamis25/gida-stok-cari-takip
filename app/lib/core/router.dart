@@ -4,11 +4,14 @@ import 'package:go_router/go_router.dart';
 
 import '../features/ana_sayfa/ana_sayfa_ekrani.dart';
 import '../features/cari/cari.dart';
+import '../features/cari/cari_detay_ekrani.dart';
 import '../features/cari/cari_formu_ekrani.dart';
 import '../features/cari/cari_listesi_ekrani.dart';
 import '../features/giris/giris_ekrani.dart';
 import '../features/islem/islem.dart';
 import '../features/islem/islem_ekrani.dart';
+import '../features/kasa/kasa.dart';
+import '../features/kasa/kasa_islem_ekrani.dart';
 import '../features/oturum/oturum.dart';
 import '../features/oturum/profil.dart';
 import '../features/urun/urun_formu_ekrani.dart';
@@ -69,15 +72,25 @@ final routerProvider = Provider<GoRouter>((ref) {
           tip: CariTip.values.asNameMap()[durum.uri.queryParameters['tip']] ?? CariTip.musteri,
         ),
       ),
-      GoRoute(path: '/cari/:id', builder: (_, durum) => CariFormuEkrani(cariId: durum.pathParameters['id'])),
+      GoRoute(path: '/cari/:id', builder: (_, durum) => CariDetayEkrani(cariId: durum.pathParameters['id']!)),
+      GoRoute(path: '/cari/:id/duzenle', builder: (_, durum) => CariFormuEkrani(cariId: durum.pathParameters['id'])),
 
       // Hızlı işlemler
-      GoRoute(path: '/satis', builder: (_, _) => const IslemEkrani(tip: IslemTip.satis)),
-      GoRoute(path: '/alis', builder: (_, _) => const IslemEkrani(tip: IslemTip.alis)),
+      // ?cari=<id> ile önceden seçili cari (cari detayından gelindiğinde)
+      GoRoute(
+        path: '/satis',
+        builder: (_, d) => IslemEkrani(tip: IslemTip.satis, cariId: d.uri.queryParameters['cari']),
+      ),
+      GoRoute(
+        path: '/alis',
+        builder: (_, d) => IslemEkrani(tip: IslemTip.alis, cariId: d.uri.queryParameters['cari']),
+      ),
+      for (final tur in KasaTur.values)
+        GoRoute(
+          path: '/${tur.name}',
+          builder: (_, d) => KasaIslemEkrani(tur: tur, cariId: d.uri.queryParameters['cari']),
+        ),
       for (final (yol, baslik, hafta) in const [
-        ('/tahsilat', 'Tahsilat', 7),
-        ('/odeme', 'Ödeme', 7),
-        ('/gider', 'Gider', 7),
         ('/fire', 'Fire', 8),
         ('/sayim', 'Sayım', 8),
         ('/irsaliye', 'İrsaliye Okut', 9),

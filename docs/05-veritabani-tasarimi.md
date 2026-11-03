@@ -233,6 +233,21 @@ erDiagram
 | Depocu mevcut ürünü değiştiremez | ✅ 0 satır güncellendi |
 | Yönetici her şeyi görür ve düzenler | ✅ |
 
-## 5.8 Bilinen Sınırlamalar
+## 5.8 Vade Takibi: FIFO Mahsup (7. hafta)
 
-- **Vade takibi** şu an carinin en yakın vadesini gösterir; ödemelerin hangi faturaya mahsup edildiği (FIFO mahsup) 7. haftada eklenecek.
+[`20261103000000_vade_takibi.sql`](../supabase/migrations/20261103000000_vade_takibi.sql) ile ödemeler **en eski borçtan başlanarak** düşülür. Carinin kalan borcu en yeni faturalarının açık kısmından oluşur; vadesi geçmiş açık kısım **geciken tutar**dır.
+
+| Görünüm | Ne verir |
+|---|---|
+| `cari_fatura_durumu` | Her satış/alış faturasının açık kalan tutarı (peşin ödenen kısım düşülmüş) |
+| `cari_bakiye` | Bakiye, açık faturaların en yakın vadesi, `geciken_tutar` |
+
+| Senaryo | Sonuç |
+|---|---|
+| 100 ₺ (vadesi geçmiş) + 200 ₺ (vadesi gelmemiş), ödeme yok | Geciken 100 ₺ ✅ |
+| 50 ₺ tahsilat | Eski faturanın 50 ₺'si açık, geciken 50 ₺ ✅ |
+| Toplam 120 ₺ tahsilat | Eski fatura kapandı, geciken 0, en yakın vade ikinci fatura ✅ |
+| 300 ₺ satış, 100 ₺ peşin | Faturanın açık kısmı 200 ₺ ✅ |
+| Tedarikçiye 500 ₺ borç (vadesi geçmiş), 200 ₺ ödeme | Borcumuz 300 ₺, geciken 300 ₺ ✅ |
+| Müşteri borcundan fazla öder | Bakiye eksiye düşer (müşteri alacaklı), geciken 0 ✅ |
+| Satış elemanı tahsilat/gider girer, depocu giremez | ✅ |
