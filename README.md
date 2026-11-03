@@ -63,7 +63,8 @@ cd app
 flutter pub get
 flutter test                       # testler
 flutter run                        # USB ile bağlı Android telefonda
-flutter build web                  # tarayıcıda hızlı önizleme (build/web)
+flutter build web --dart-define-from-file=env.json   # tarayıcıda önizleme için derle
+python3 tool/onizleme.py           # http://localhost:8766 adresinde aç
 ```
 
 Supabase'e bağlanmak için `app/env.example.json` dosyasını `app/env.json` olarak kopyalayıp proje adresini ve
