@@ -77,6 +77,8 @@ void main() {
     testWidgets('Gider türü seçilmeden kaydedilmez, seçilince kaydedilir', (tester) async {
       final kasa = SahteKasaDeposu();
       await uygulamayiAc(tester, rol: Rol.patron, kasaDeposu: kasa);
+      await tester.ensureVisible(find.text('Gider'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Gider'));
       await tester.pumpAndSettle();
 

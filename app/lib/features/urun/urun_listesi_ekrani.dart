@@ -27,7 +27,9 @@ class _UrunListesiEkraniState extends ConsumerState<UrunListesiEkrani> {
   Widget build(BuildContext context) {
     final urunler = ref.watch(urunListesiProvider);
     final yonetici = ref.watch(profilProvider).value?.rol == Rol.patron;
-    final arsiv = yonetici ? (ref.watch(arsivUrunleriProvider).value ?? const <Urun>[]) : const <Urun>[];
+    final arsiv = yonetici
+        ? (ref.watch(arsivUrunleriProvider).value ?? const <Urun>[])
+        : const <Urun>[];
 
     return Scaffold(
       appBar: AppBar(title: const Text('Ürünler')),
@@ -62,38 +64,50 @@ class _UrunListesiEkraniState extends ConsumerState<UrunListesiEkrani> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
               children: [
                 TextField(
-                  decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Ürün ara'),
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.search),
+                    hintText: 'Ürün ara',
+                  ),
                   onChanged: (v) => setState(() => _arama = v),
                 ),
                 const SizedBox(height: 8),
-                Wrap(spacing: 8, children: [
-                  ChoiceChip(
-                    label: Text('Tümü ${liste.length}'),
-                    selected: _filtre == _Filtre.tumu,
-                    onSelected: (_) => setState(() => _filtre = _Filtre.tumu),
-                  ),
-                  ChoiceChip(
-                    label: Text('Kritik $kritikSayisi'),
-                    selected: _filtre == _Filtre.kritik,
-                    onSelected: (_) => setState(() => _filtre = _Filtre.kritik),
-                  ),
-                  ChoiceChip(
-                    label: const Text('Sık kullanılan'),
-                    selected: _filtre == _Filtre.sik,
-                    onSelected: (_) => setState(() => _filtre = _Filtre.sik),
-                  ),
-                  if (arsiv.isNotEmpty)
+                Wrap(
+                  spacing: 8,
+                  children: [
                     ChoiceChip(
-                      label: Text('Arşiv ${arsiv.length}'),
-                      selected: _filtre == _Filtre.arsiv,
-                      onSelected: (_) => setState(() => _filtre = _Filtre.arsiv),
+                      label: Text('Tümü ${liste.length}'),
+                      selected: _filtre == _Filtre.tumu,
+                      onSelected: (_) => setState(() => _filtre = _Filtre.tumu),
                     ),
-                ]),
+                    ChoiceChip(
+                      label: Text('Kritik $kritikSayisi'),
+                      selected: _filtre == _Filtre.kritik,
+                      onSelected: (_) =>
+                          setState(() => _filtre = _Filtre.kritik),
+                    ),
+                    ChoiceChip(
+                      label: const Text('Sık kullanılan'),
+                      selected: _filtre == _Filtre.sik,
+                      onSelected: (_) => setState(() => _filtre = _Filtre.sik),
+                    ),
+                    if (arsiv.isNotEmpty)
+                      ChoiceChip(
+                        label: Text('Arşiv ${arsiv.length}'),
+                        selected: _filtre == _Filtre.arsiv,
+                        onSelected: (_) =>
+                            setState(() => _filtre = _Filtre.arsiv),
+                      ),
+                  ],
+                ),
                 const SizedBox(height: 4),
                 if (gorunen.isEmpty)
                   const Padding(
                     padding: EdgeInsets.all(32),
-                    child: Text('Aramaya uyan ürün yok', textAlign: TextAlign.center, style: TextStyle(color: Renk.soluk)),
+                    child: Text(
+                      'Aramaya uyan ürün yok',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Renk.soluk),
+                    ),
                   ),
                 for (final u in gorunen) _UrunSatiri(urun: u),
               ],
@@ -112,23 +126,39 @@ class _UrunSatiri extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final kritik = urun.kritikte;
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      onTap: () => context.push('/urun/${urun.id}'),
-      title: Text(urun.ad, style: const TextStyle(fontWeight: FontWeight.w600)),
-      subtitle: Text(
-        kritik ? 'kritik seviyede' : (urun.sktTakibi ? 'SKT takipli' : 'SKT takibi yok'),
-        style: TextStyle(color: kritik ? Renk.kirmizi : Renk.soluk),
-      ),
-      trailing: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Text('${miktar(urun.stok)} ${urun.birim.kisa}',
-              style: TextStyle(fontWeight: FontWeight.w700, color: kritik ? Renk.kirmizi : null)),
-          if (urun.satisFiyati != null)
-            Text(para(urun.satisFiyati!), style: const TextStyle(color: Renk.soluk, fontSize: 12)),
-        ],
+    return Card(
+      margin: const EdgeInsets.only(top: 8),
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        onTap: () => context.push('/urun/${urun.id}'),
+        title: Text(
+          urun.ad,
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+        subtitle: Text(
+          kritik
+              ? 'kritik seviyede'
+              : (urun.sktTakibi ? 'SKT takipli' : 'SKT takibi yok'),
+          style: TextStyle(color: kritik ? Renk.kirmizi : Renk.soluk),
+        ),
+        trailing: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Text(
+              '${miktar(urun.stok)} ${urun.birim.kisa}',
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                color: kritik ? Renk.kirmizi : null,
+              ),
+            ),
+            if (urun.satisFiyati != null)
+              Text(
+                para(urun.satisFiyati!),
+                style: const TextStyle(color: Renk.soluk, fontSize: 12),
+              ),
+          ],
+        ),
       ),
     );
   }

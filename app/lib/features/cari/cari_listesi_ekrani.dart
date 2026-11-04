@@ -13,10 +13,10 @@ import 'cari_deposu.dart';
 
 /// Rolün görebileceği cari türleri: satış elemanı müşterileri, depocu tedarikçileri görür.
 List<CariTip> cariTipleri(Rol rol) => switch (rol) {
-      Rol.patron => CariTip.values,
-      Rol.satis => const [CariTip.musteri],
-      Rol.depo => const [CariTip.tedarikci],
-    };
+  Rol.patron => CariTip.values,
+  Rol.satis => const [CariTip.musteri],
+  Rol.depo => const [CariTip.tedarikci],
+};
 
 class CariListesiEkrani extends ConsumerStatefulWidget {
   const CariListesiEkrani({super.key});
@@ -63,35 +63,48 @@ class _CariListesiEkraniState extends ConsumerState<CariListesiEkrani> {
               children: [
                 if (tipler.length > 1) ...[
                   SegmentedButton<CariTip>(
-                    segments: [for (final t in tipler) ButtonSegment(value: t, label: Text(t.cogul))],
+                    segments: [
+                      for (final t in tipler)
+                        ButtonSegment(value: t, label: Text(t.cogul)),
+                    ],
                     selected: {tip},
                     onSelectionChanged: (s) => setState(() => _tip = s.first),
                   ),
                   const SizedBox(height: 12),
                 ],
                 TextField(
-                  decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: '${tip.etiket} ara'),
+                  decoration: InputDecoration(
+                    prefixIcon: const Icon(Icons.search),
+                    hintText: '${tip.etiket} ara',
+                  ),
                   onChanged: (v) => setState(() => _arama = v),
                 ),
                 if (rol.paraGorur && geciken > 0) ...[
                   const SizedBox(height: 8),
-                  Wrap(spacing: 8, children: [
-                    ChoiceChip(
-                      label: Text('Tümü ${buTip.length}'),
-                      selected: !_sadeceGeciken,
-                      onSelected: (_) => setState(() => _sadeceGeciken = false),
-                    ),
-                    ChoiceChip(
-                      label: Text('Geciken $geciken'),
-                      selected: _sadeceGeciken,
-                      onSelected: (_) => setState(() => _sadeceGeciken = true),
-                    ),
-                  ]),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      ChoiceChip(
+                        label: Text('Tümü ${buTip.length}'),
+                        selected: !_sadeceGeciken,
+                        onSelected: (_) =>
+                            setState(() => _sadeceGeciken = false),
+                      ),
+                      ChoiceChip(
+                        label: Text('Geciken $geciken'),
+                        selected: _sadeceGeciken,
+                        onSelected: (_) =>
+                            setState(() => _sadeceGeciken = true),
+                      ),
+                    ],
+                  ),
                 ],
                 const SizedBox(height: 4),
                 if (buTip.isEmpty)
                   BosDurum(
-                    ikon: tip == CariTip.musteri ? Icons.people_outline : Icons.local_shipping_outlined,
+                    ikon: tip == CariTip.musteri
+                        ? Icons.people_outline
+                        : Icons.local_shipping_outlined,
                     baslik: 'Henüz ${tip.etiket.toLowerCase()} eklenmemiş',
                     aciklama: tip == CariTip.musteri
                         ? 'İlk müşterini ekleyerek veresiye ve tahsilatları takip et.'
@@ -100,9 +113,14 @@ class _CariListesiEkraniState extends ConsumerState<CariListesiEkrani> {
                 else if (gorunen.isEmpty)
                   const Padding(
                     padding: EdgeInsets.all(32),
-                    child: Text('Aramaya uyan kayıt yok', textAlign: TextAlign.center, style: TextStyle(color: Renk.soluk)),
+                    child: Text(
+                      'Aramaya uyan kayıt yok',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Renk.soluk),
+                    ),
                   ),
-                for (final c in gorunen) _CariSatiri(cari: c, bakiyeGoster: rol.paraGorur),
+                for (final c in gorunen)
+                  _CariSatiri(cari: c, bakiyeGoster: rol.paraGorur),
               ],
             ),
           );
@@ -132,22 +150,46 @@ class _CariSatiri extends StatelessWidget {
       if (b > 0) 'bize borçlu',
       if (b < 0) 'borcumuz',
       if (cari.enYakinVade != null && b > 0)
-        cari.vadesiGecti ? 'vade geçti (${_tarih.format(cari.enYakinVade!)})' : 'vade ${_tarih.format(cari.enYakinVade!)}',
+        cari.vadesiGecti
+            ? 'vade geçti (${_tarih.format(cari.enYakinVade!)})'
+            : 'vade ${_tarih.format(cari.enYakinVade!)}',
       if (b == 0 && cari.telefon != null) cari.telefon!,
     ].join(' · ');
 
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      onTap: () => context.push('/cari/${cari.id}'),
-      leading: CircleAvatar(
-        backgroundColor: Renk.anaAcik,
-        child: Text(cari.ad.characters.first.toUpperCase(), style: const TextStyle(color: Renk.ana, fontWeight: FontWeight.w700)),
+    return Card(
+      margin: const EdgeInsets.only(top: 8),
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        onTap: () => context.push('/cari/${cari.id}'),
+        leading: CircleAvatar(
+          backgroundColor: Renk.anaAcik,
+          child: Text(
+            cari.ad.characters.first.toUpperCase(),
+            style: const TextStyle(
+              color: Renk.ana,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        title: Text(
+          cari.ad,
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+        subtitle: altYazi.isEmpty
+            ? null
+            : Text(
+                altYazi,
+                style: TextStyle(
+                  color: cari.vadesiGecti ? Renk.kirmizi : Renk.soluk,
+                ),
+              ),
+        trailing: bakiyeGoster
+            ? Text(
+                metin,
+                style: TextStyle(fontWeight: FontWeight.w700, color: renk),
+              )
+            : const Icon(Icons.chevron_right),
       ),
-      title: Text(cari.ad, style: const TextStyle(fontWeight: FontWeight.w600)),
-      subtitle: altYazi.isEmpty ? null : Text(altYazi, style: TextStyle(color: cari.vadesiGecti ? Renk.kirmizi : Renk.soluk)),
-      trailing: bakiyeGoster
-          ? Text(metin, style: TextStyle(fontWeight: FontWeight.w700, color: renk))
-          : const Icon(Icons.chevron_right),
     );
   }
 }

@@ -23,7 +23,14 @@ class AnaSayfaEkrani extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(profil.firmaAd),
+        toolbarHeight: 68,
+        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(
+            'Merhaba, ${profil.adSoyad.split(' ').first}',
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Renk.soluk),
+          ),
+          Text(profil.firmaAd, overflow: TextOverflow.ellipsis),
+        ]),
         actions: [
           const BildirimZili(),
           IconButton(
@@ -182,28 +189,46 @@ class _OzetKarti extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _YesilKart(children: [
-      Row(
-        children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Alacak', style: _YesilKart.etiket),
-              FittedBox(fit: BoxFit.scaleDown, child: Text(paraKisa(ozet.alacak), style: _YesilKart.buyuk)),
-            ]),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              const Text('Borç', style: _YesilKart.etiket),
-              FittedBox(fit: BoxFit.scaleDown, child: Text(paraKisa(ozet.borc), style: _YesilKart.buyuk)),
-            ]),
-          ),
-        ],
+      const Text('Kasa', style: _YesilKart.etiket),
+      const SizedBox(height: 2),
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(paraKisa(ozet.kasa), style: _YesilKart.buyuk),
       ),
-      const Divider(color: Colors.white24, height: 24),
-      _YesilKart.satir('Kasa', paraKisa(ozet.kasa)),
-      const SizedBox(height: 4),
+      const SizedBox(height: 16),
+      Row(children: [
+        Expanded(child: _MiniPanel(baslik: 'Alacak', deger: paraKisa(ozet.alacak), ikon: Icons.south_west)),
+        const SizedBox(width: 10),
+        Expanded(child: _MiniPanel(baslik: 'Borç', deger: paraKisa(ozet.borc), ikon: Icons.north_east)),
+      ]),
+      const SizedBox(height: 14),
       _YesilKart.satir('Bugün satış / tahsilat', '${paraKisa(ozet.bugunSatis)} / ${paraKisa(ozet.bugunTahsilat)}'),
     ]);
+  }
+}
+
+class _MiniPanel extends StatelessWidget {
+  const _MiniPanel({required this.baslik, required this.deger, required this.ikon});
+
+  final String baslik;
+  final String deger;
+  final IconData ikon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: Colors.white.withValues(alpha: .1), borderRadius: BorderRadius.circular(14)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(ikon, size: 14, color: Colors.white70),
+          const SizedBox(width: 4),
+          Flexible(child: Text(baslik, style: _YesilKart.etiket, overflow: TextOverflow.ellipsis)),
+        ]),
+        const SizedBox(height: 4),
+        FittedBox(fit: BoxFit.scaleDown, child: Text(deger, style: _YesilKart.orta)),
+      ]),
+    );
   }
 }
 
@@ -217,10 +242,12 @@ class _GunlukKart extends StatelessWidget {
   Widget build(BuildContext context) {
     return _YesilKart(children: [
       const Text('Bugün', style: _YesilKart.etiket),
-      const SizedBox(height: 8),
-      _YesilKart.satir('Satış', paraKisa(ozet.bugunSatis)),
-      const SizedBox(height: 4),
-      _YesilKart.satir('Tahsilat', paraKisa(ozet.bugunTahsilat)),
+      const SizedBox(height: 12),
+      Row(children: [
+        Expanded(child: _MiniPanel(baslik: 'Satış', deger: paraKisa(ozet.bugunSatis), ikon: Icons.point_of_sale)),
+        const SizedBox(width: 10),
+        Expanded(child: _MiniPanel(baslik: 'Tahsilat', deger: paraKisa(ozet.bugunTahsilat), ikon: Icons.south_west)),
+      ]),
     ]);
   }
 }
@@ -229,23 +256,36 @@ class _YesilKart extends StatelessWidget {
   const _YesilKart({required this.children});
   final List<Widget> children;
 
-  static const etiket = TextStyle(color: Colors.white70, fontSize: 12);
-  static const buyuk = TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w700);
-  static const _kalin = TextStyle(color: Colors.white, fontWeight: FontWeight.w600);
+  static const etiket = TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w600);
+  static const buyuk = TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.w800, letterSpacing: -.5);
+  static const orta = TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800);
+  static const _kalin = TextStyle(color: Colors.white, fontWeight: FontWeight.w700);
 
   /// Tutar sığmazsa kesilmez, küçülür
   static Widget satir(String sol, String sag) => Row(children: [
         Expanded(child: Text(sol, style: etiket)),
         const SizedBox(width: 8),
-        Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(sag, style: _kalin))),
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: FittedBox(fit: BoxFit.scaleDown, child: Text(sag, style: _kalin)),
+          ),
+        ),
       ]);
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Renk.ana, borderRadius: BorderRadius.circular(16)),
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Renk.anaKoyu, Renk.ana],
+        ),
+        borderRadius: BorderRadius.circular(24),
+      ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
     );
   }
@@ -272,16 +312,16 @@ class _Uyari extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
         color: zemin,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         child: InkWell(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(16),
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Row(children: [
-              Icon(ikon, color: renk, size: 20),
-              const SizedBox(width: 8),
-              Expanded(child: Text(metin, style: TextStyle(color: renk, fontWeight: FontWeight.w500))),
+              CircleAvatar(radius: 16, backgroundColor: Colors.white, child: Icon(ikon, color: renk, size: 18)),
+              const SizedBox(width: 10),
+              Expanded(child: Text(metin, style: TextStyle(color: renk, fontWeight: FontWeight.w700))),
               Icon(Icons.chevron_right, color: renk),
             ]),
           ),
@@ -290,6 +330,15 @@ class _Uyari extends StatelessWidget {
     );
   }
 }
+
+/// Her işlem türünün rengi: gelen para yeşil, giden para turuncu, mal mavi, gider mor, fire kırmızı
+(Color, Color) _islemRengi(String yol) => switch (yol) {
+      '/satis' || '/tahsilat' => (Renk.ana, Renk.anaAcik),
+      '/alis' || '/irsaliye' || '/sayim' => (Renk.mavi, Renk.maviAcik),
+      '/odeme' => (Renk.sari, Renk.sariAcik),
+      '/gider' => (Renk.mor, Renk.morAcik),
+      _ => (Renk.kirmizi, Renk.kirmiziAcik),
+    };
 
 class _HizliIslemler extends StatelessWidget {
   const _HizliIslemler({required this.islemler, this.sutun = 3});
@@ -304,8 +353,8 @@ class _HizliIslemler extends StatelessWidget {
       children: [
         const SizedBox(height: 12),
         const Text(
-          'HIZLI İŞLEMLER',
-          style: TextStyle(color: Renk.soluk, fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: .8),
+          'Hızlı işlemler',
+          style: TextStyle(color: Renk.yazi, fontSize: 16, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 8),
         GridView.count(
@@ -319,7 +368,7 @@ class _HizliIslemler extends StatelessWidget {
             for (final (etiket, ikon, yol) in islemler)
               Card(
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(18),
                   onTap: () => context.push(yol),
                   // Dar ekranda veya büyük yazı ayarında içerik kutuya sığacak şekilde küçülür
                   child: Padding(
@@ -331,12 +380,12 @@ class _HizliIslemler extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(color: Renk.anaAcik, borderRadius: BorderRadius.circular(10)),
-                              child: Icon(ikon, color: Renk.ana),
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(color: _islemRengi(yol).$2, borderRadius: BorderRadius.circular(14)),
+                              child: Icon(ikon, color: _islemRengi(yol).$1),
                             ),
                             const SizedBox(height: 8),
-                            Text(etiket, style: const TextStyle(fontWeight: FontWeight.w600)),
+                            Text(etiket, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                           ],
                         ),
                       ),
