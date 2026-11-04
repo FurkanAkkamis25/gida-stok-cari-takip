@@ -158,9 +158,9 @@ class _KarKarti extends StatelessWidget {
         const Text('Satış kârı (KDV hariç) − giderler', style: etiket),
         const Divider(color: Colors.white24, height: 20),
         satir('Satış (KDV hariç)', para(r.satisNet)),
-        satir('Satılan malın maliyeti', '− ${para(r.maliyet)}'),
+        satir('Satılan malın maliyeti', dusulenPara(r.maliyet)),
         satir('Brüt kâr', para(r.brutKar)),
-        satir('Giderler', '− ${para(r.gider)}'),
+        satir('Giderler', dusulenPara(r.gider)),
         satir('${r.satisSayisi} satış · toplam (KDV dahil)', para(r.satisToplam)),
       ]),
     );
@@ -217,7 +217,8 @@ class _Karsilastirma extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final yuzde = onceki == null ? null : degisim(simdi, onceki!);
-    final iyi = yuzde == null || yuzde == 0 ? null : (yuzde > 0) != artisKotu;
+    final yuvarlak = yuzde?.round();
+    final iyi = yuvarlak == null || yuvarlak == 0 ? null : (yuvarlak > 0) != artisKotu;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(children: [
@@ -233,7 +234,7 @@ class _Karsilastirma extends StatelessWidget {
             borderRadius: BorderRadius.circular(6),
           ),
           child: Text(
-            yuzde == null ? '—' : '${yuzde > 0 ? '+' : ''}${yuzde.round()}%',
+            yuvarlak == null ? '—' : degisimYaz(yuvarlak),
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,

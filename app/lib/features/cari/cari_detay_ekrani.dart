@@ -181,10 +181,10 @@ class _HareketSatiri extends StatelessWidget {
       title: Text(h.iptal ? '${h.baslik} (iptal)' : h.baslik, style: cizili),
       subtitle: Text([_tarihSaat.format(h.tarih), ?h.detay].join(' · ')),
       trailing: Text(
-        '${h.etki > 0 ? '+' : '−'}${para(h.etki.abs())}',
+        isaretliPara(h.etki),
         style: (cizili ?? const TextStyle()).copyWith(
           fontWeight: FontWeight.w700,
-          color: h.iptal ? Renk.soluk : (h.etki > 0 ? null : Renk.ana),
+          color: h.iptal ? Renk.soluk : (h.etki < 0 ? Renk.ana : null),
         ),
       ),
     );

@@ -163,7 +163,8 @@ class _SayimSatiri extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fark = sayilan - urun.stok;
+    final ham = sayilan - urun.stok;
+    final fark = ham.abs() < .0005 ? 0.0 : ham; // Ondalık hesap kalıntısı "−0" yazmasın
     final b = urun.birim.kisa;
     return ListTile(
       contentPadding: EdgeInsets.zero,

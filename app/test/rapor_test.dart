@@ -72,8 +72,8 @@ void main() {
     expect(find.text('− 189,11 ₺'), findsOneWidget); // maliyet
     expect(find.textContaining('100,00 ₺ satışın maliyeti bilinmediği'), findsOneWidget);
     expect(find.text('360 ₺'), findsOneWidget); // stok değeri
-    expect(find.text('+20%'), findsOneWidget); // satış 335 -> 402
-    expect(find.text('-50%'), findsOneWidget); // gider 100 -> 50 (iyi, yeşil)
+    expect(find.text('+%20'), findsOneWidget); // satış 335 -> 402
+    expect(find.text('-%50'), findsOneWidget); // gider 100 -> 50 (iyi, yeşil)
     expect(find.text('Deterjan'), findsOneWidget);
     expect(find.text('Kira'), findsOneWidget);
   });

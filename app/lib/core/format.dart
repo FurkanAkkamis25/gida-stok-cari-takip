@@ -7,13 +7,35 @@ final _miktar = NumberFormat('#,##0.###', 'tr_TR');
 final _sade = NumberFormat('0.###', 'tr_TR');
 
 /// 1234.5 -> "1.234,50 ₺"
-String para(num tutar) => '${_para.format(tutar)} ₺';
+String para(num tutar) => '${_para.format(tutar.abs() < .005 ? 0 : tutar)} ₺';
 
 /// Özet ekranları için kuruşsuz: 12450 -> "12.450 ₺"
-String paraKisa(num tutar) => '${_paraKisa.format(tutar)} ₺';
+String paraKisa(num tutar) => '${_paraKisa.format(tutar.abs() < .5 ? 0 : tutar)} ₺';
+
+/// Toplamdan düşülen tutar: 12.5 -> "− 12,50 ₺", 0 -> "0,00 ₺".
+/// Negatif tutar (ör. dönemdeki iade satıştan fazlaysa) düşülmez, eklenir: -12.5 -> "+ 12,50 ₺"
+String dusulenPara(num tutar) {
+  final metin = para(tutar.abs());
+  if (metin == para(0)) return metin;
+  return '${tutar > 0 ? '−' : '+'} $metin';
+}
+
+/// Hareketin yönüyle: 12.5 -> "+12,50 ₺", -12.5 -> "−12,50 ₺", 0 -> "0,00 ₺"
+String isaretliPara(num tutar) {
+  final metin = para(tutar.abs());
+  if (metin == para(0)) return metin;
+  return '${tutar > 0 ? '+' : '−'}$metin';
+}
+
+/// Değişim yüzdesi, Türkçe yazımla: 20 -> "+%20", -50 -> "-%50", 0 -> "%0"
+String degisimYaz(int yuzde) => switch (yuzde) {
+  > 0 => '+%$yuzde',
+  < 0 => '-%${-yuzde}',
+  _ => '%0',
+};
 
 /// Stok miktarı: 1250.5 -> "1.250,5"
-String miktar(num deger) => _miktar.format(deger);
+String miktar(num deger) => _miktar.format(deger.abs() < .0005 ? 0 : deger);
 
 /// Form alanına yazılacak hali, binlik ayraçsız: 12.5 -> "12,5"
 String sayiYaz(num? deger) => deger == null ? '' : _sade.format(deger);

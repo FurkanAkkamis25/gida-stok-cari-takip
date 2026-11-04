@@ -159,6 +159,24 @@ void main() {
       expect(sayiYaz(40), '40');
     });
 
+    test('Sıfırın önünde eksi veya artı yazılmaz', () {
+      expect(para(-0.0), '0,00 ₺');
+      expect(para(-0.004), '0,00 ₺');
+      expect(para(-5), '-5,00 ₺');
+      expect(paraKisa(-0.4), '0 ₺');
+      expect(miktar(-0.0001), '0');
+      expect(dusulenPara(0), '0,00 ₺');
+      expect(dusulenPara(0.001), '0,00 ₺');
+      expect(dusulenPara(189.11), '− 189,11 ₺');
+      expect(dusulenPara(-189.11), '+ 189,11 ₺');
+      expect(isaretliPara(0), '0,00 ₺');
+      expect(isaretliPara(12.5), '+12,50 ₺');
+      expect(isaretliPara(-12.5), '−12,50 ₺');
+      expect(degisimYaz(20), '+%20');
+      expect(degisimYaz(-100), '-%100');
+      expect(degisimYaz(0), '%0');
+    });
+
     test('Kullanıcının yazdığı sayılar okunur', () {
       expect(sayiOku('1.234,50'), 1234.5);
       expect(sayiOku('1234,5'), 1234.5);
