@@ -8,6 +8,17 @@ enum Birim {
   final String kisa;
 }
 
+/// Üretim yapan işletmede (pastane, fırın) ürünün ne olduğu; diğerlerinde hepsi al-sat
+enum UrunTur {
+  alsat('Alıp satıyorum', 'Al-sat'),
+  malzeme('Malzeme', 'Malzeme'),
+  uretim('Kendim üretiyorum', 'Kendi üretimimiz');
+
+  const UrunTur(this.etiket, this.kisa);
+  final String etiket;
+  final String kisa;
+}
+
 class Urun {
   const Urun({
     this.id,
@@ -22,6 +33,8 @@ class Urun {
     this.sikKullanilan = false,
     this.stok = 0,
     this.aktif = true,
+    this.tur = UrunTur.alsat,
+    this.turYaz = false,
   });
 
   final String? id;
@@ -41,7 +54,30 @@ class Urun {
   /// false: arşivlenmiş; listelerde ve satışta görünmez, geçmişi korunur
   final bool aktif;
 
-  bool get kritikte => stok <= kritikStok;
+  final UrunTur tur;
+
+  /// Tür yalnızca üretim yapan işletmede kaydedilir
+  final bool turYaz;
+
+  /// Kendi üretilen ürünün stoğu tutulmaz
+  bool get stokTutulur => tur != UrunTur.uretim;
+
+  bool get kritikte => stokTutulur && stok <= kritikStok;
+
+  /// Kimliksiz kopya: silinen kart yeniden açılırken
+  Urun kopya() => Urun(
+        ad: ad,
+        kategoriId: kategoriId,
+        birim: birim,
+        kdvOrani: kdvOrani,
+        alisFiyati: alisFiyati,
+        satisFiyati: satisFiyati,
+        kritikStok: kritikStok,
+        sktTakibi: sktTakibi,
+        sikKullanilan: sikKullanilan,
+        tur: tur,
+        turYaz: turYaz || tur != UrunTur.alsat,
+      );
 
   factory Urun.json(Map<String, dynamic> j) => Urun(
         id: j['id'] as String,
@@ -56,6 +92,7 @@ class Urun {
         sikKullanilan: j['sik_kullanilan'] as bool,
         stok: ((j['stok'] ?? 0) as num).toDouble(),
         aktif: (j['aktif'] ?? true) as bool,
+        tur: UrunTur.values.byName((j['tur'] ?? 'alsat') as String),
       );
 
   /// Veritabanına yazılacak alanlar. Null fiyatlar gönderilmez (yetkisiz rol değiştiremez).
@@ -70,6 +107,7 @@ class Urun {
         'kritik_stok': kritikStok,
         'skt_takibi': sktTakibi,
         'sik_kullanilan': sikKullanilan,
+        if (turYaz) 'tur': tur.name,
       };
 }
 

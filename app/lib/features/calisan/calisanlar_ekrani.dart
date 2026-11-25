@@ -1,28 +1,28 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../core/format.dart';
 import '../../core/hata.dart';
 import '../../core/theme.dart';
 import '../../shared/async_gorunum.dart';
+import '../../shared/geri_al.dart';
 import '../oturum/oturum.dart';
 import '../oturum/profil.dart';
 import 'calisan.dart';
+import 'roller_ekrani.dart';
 
-const _rolAciklamasi = {
-  Rol.patron: 'Her şeyi görür: raporlar, fiyatlar, çalışanlar',
-  Rol.satis: 'Satış ve tahsilat yapar; alış fiyatını ve kârı göremez',
-  Rol.depo: 'Mal kabul, fire ve sayım yapar; satış ve kasayı göremez',
-};
-
-/// Yönetici: çalışan ekleme, rol değiştirme, kapatma ve şifre sıfırlama.
+/// Yönetici: çalışan ekleme, rol değiştirme, kapatma, şifre sıfırlama ve silme.
 class CalisanlarEkrani extends ConsumerWidget {
   const CalisanlarEkrani({super.key});
 
-  Future<void> _calistir(BuildContext context, WidgetRef ref, Future<void> Function() is_, String basari) async {
+  Future<void> _calistir(BuildContext context, WidgetRef ref, Future<void> Function() is_, String basari,
+      {Future<void> Function(ProviderContainer)? geriAl}) async {
     try {
       await is_();
       ref.invalidate(calisanlarProvider);
-      if (context.mounted) bildir(context, basari);
+      if (!context.mounted) return;
+      geriAl == null ? bildir(context, basari) : bildirGeriAl(context, basari, geriAl);
     } catch (e) {
       if (context.mounted) bildir(context, hataMesaji(e), hata: true);
     }
@@ -73,14 +73,40 @@ class CalisanlarEkrani extends ConsumerWidget {
       if (onay != true || !context.mounted) return;
     }
     await _calistir(context, ref, () => ref.read(calisanDeposuProvider).aktifligiDegistir(c.id, aktif: !c.aktif),
-        c.aktif ? 'Erişim kapatıldı' : 'Erişim açıldı');
+        c.aktif ? 'Erişim kapatıldı' : 'Erişim açıldı',
+        geriAl: (kap) => kap.read(calisanDeposuProvider).aktifligiDegistir(c.id, aktif: c.aktif));
+  }
+
+  Future<void> _sil(BuildContext context, WidgetRef ref, Calisan c) async {
+    final onay = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text('${c.adSoyad} silinsin mi?'),
+        content: const Text('Hesabı kalıcı olarak silinir, bir daha giriş yapamaz ve listeden kalkar. '
+            'Yaptığı satış ve diğer işlemler kayıtlarda kalır. Bu işlem geri alınamaz.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Vazgeç')),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: Renk.kirmizi),
+            onPressed: () => Navigator.pop(d, true),
+            child: const Text('Sil'),
+          ),
+        ],
+      ),
+    );
+    if (onay != true || !context.mounted) return;
+    await _calistir(context, ref, () => ref.read(calisanDeposuProvider).sil(c.id), '${c.adSoyad} silindi');
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final roller = [...Rol.hazir, ...?ref.watch(rollerProvider).value];
     final benim = ref.watch(profilProvider).value?.id;
     return Scaffold(
-      appBar: AppBar(title: const Text('Çalışanlar')),
+      appBar: AppBar(
+        title: const Text('Çalışanlar'),
+        actions: [TextButton(onPressed: () => context.push('/roller'), child: const Text('Roller'))],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _ekle(context, ref),
         icon: const Icon(Icons.person_add_alt),
@@ -103,19 +129,23 @@ class CalisanlarEkrani extends ConsumerWidget {
                         style: TextStyle(fontWeight: FontWeight.w700, color: c.aktif ? null : Renk.soluk),
                       ),
                     ),
-                    if (!c.aktif) const Text('Kapalı', style: TextStyle(color: Renk.kirmizi, fontWeight: FontWeight.w600)),
+                    if (!c.aktif) Text('Kapalı', style: TextStyle(color: Renk.kirmizi, fontWeight: FontWeight.w600)),
                   ]),
                   const SizedBox(height: 8),
                   DropdownButtonFormField<Rol>(
+                    key: ValueKey((c.id, c.rol)),
                     initialValue: c.rol,
                     isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Rol'),
-                    items: [for (final r in Rol.values) DropdownMenuItem(value: r, child: Text(r.etiket))],
+                    decoration: InputDecoration(labelText: 'Rol', helperText: c.rol.ozet, helperMaxLines: 2),
+                    items: [
+                      for (final r in {...roller, c.rol}) DropdownMenuItem(value: r, child: Text(r.etiket, overflow: TextOverflow.ellipsis)),
+                    ],
                     onChanged: !c.aktif
                         ? null
                         : (r) {
                             if (r != null && r != c.rol) {
-                              _calistir(context, ref, () => ref.read(calisanDeposuProvider).rolDegistir(c.id, r), 'Rol değiştirildi');
+                              _calistir(context, ref, () => ref.read(calisanDeposuProvider).rolDegistir(c.id, r), 'Rol değiştirildi',
+                                  geriAl: (kap) => kap.read(calisanDeposuProvider).rolDegistir(c.id, c.rol));
                             }
                           },
                   ),
@@ -127,6 +157,11 @@ class CalisanlarEkrani extends ConsumerWidget {
                         onPressed: () => _aktifDegistir(context, ref, c),
                         child: Text(c.aktif ? 'Erişimi kapat' : 'Erişimi aç'),
                       ),
+                      TextButton(
+                        style: TextButton.styleFrom(foregroundColor: Renk.kirmizi),
+                        onPressed: () => _sil(context, ref, c),
+                        child: const Text('Çalışanı sil'),
+                      ),
                     ]),
                 ]),
               ),
@@ -137,14 +172,14 @@ class CalisanlarEkrani extends ConsumerWidget {
   }
 }
 
-class _EklemePenceresi extends StatefulWidget {
+class _EklemePenceresi extends ConsumerStatefulWidget {
   const _EklemePenceresi();
 
   @override
-  State<_EklemePenceresi> createState() => _EklemePenceresiState();
+  ConsumerState<_EklemePenceresi> createState() => _EklemePenceresiState();
 }
 
-class _EklemePenceresiState extends State<_EklemePenceresi> {
+class _EklemePenceresiState extends ConsumerState<_EklemePenceresi> {
   final _form = GlobalKey<FormState>();
   final _ad = TextEditingController();
   final _eposta = TextEditingController();
@@ -190,13 +225,28 @@ class _EklemePenceresiState extends State<_EklemePenceresi> {
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<Rol>(
+              key: ValueKey(_rol),
               initialValue: _rol,
               isExpanded: true,
-              decoration: InputDecoration(labelText: 'Rol', helperText: _rolAciklamasi[_rol], helperMaxLines: 2),
-              items: [for (final r in Rol.values) DropdownMenuItem(value: r, child: Text(r.etiket))],
+              decoration: InputDecoration(labelText: 'Rol', helperText: _rol.ozet, helperMaxLines: 3),
+              items: [
+                for (final r in [...Rol.hazir, ...?ref.watch(rollerProvider).value])
+                  DropdownMenuItem(value: r, child: Text(r.etiket, overflow: TextOverflow.ellipsis)),
+              ],
               onChanged: (r) => setState(() => _rol = r ?? _rol),
             ),
-            const SizedBox(height: 16),
+            TextButton.icon(
+              onPressed: () async {
+                final yeni = await rolDuzenle(context, ref);
+                if (yeni == null) return;
+                final roller = await ref.read(rollerProvider.future);
+                final r = roller.where((r) => metinSade(r.etiket) == metinSade(yeni)).firstOrNull;
+                if (r != null && mounted) setState(() => _rol = r);
+              },
+              icon: const Icon(Icons.add),
+              label: const Text('Yeni rol oluştur'),
+            ),
+            const SizedBox(height: 8),
             FilledButton(
               onPressed: () {
                 if (!_form.currentState!.validate()) return;

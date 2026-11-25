@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/sayfala.dart';
 import '../../core/supabase.dart';
 import '../oturum/oturum.dart';
 import 'stok.dart';
@@ -27,12 +28,26 @@ final acikSayimProvider = FutureProvider<(String, List<SayimKalemi>)?>((ref) {
   return ref.watch(stokDeposuProvider).acikSayim();
 });
 
+/// Son fireler; geri alınabilir
+final fireListesiProvider = FutureProvider<List<FireKaydi>>((ref) {
+  ref.watch(oturumAcikProvider);
+  return ref.watch(stokDeposuProvider).fireler();
+});
+
+/// Tamamlanmış son sayımlar
+final gecmisSayimlarProvider = FutureProvider<List<GecmisSayim>>((ref) {
+  ref.watch(oturumAcikProvider);
+  return ref.watch(stokDeposuProvider).gecmisSayimlar();
+});
+
 class StokDeposu {
   StokDeposu(this._db);
   final SupabaseClient _db;
 
   Future<List<Lot>> acikLotlar() async {
-    final satirlar = await _db.from('lot_stok').select('lot_id, urun_id, lot_no, skt, kalan').gt('kalan', 0);
+    final satirlar = await tumSatirlar(
+      (b, s) => _db.from('lot_stok').select('lot_id, urun_id, lot_no, skt, kalan').gt('kalan', 0).order('lot_id').range(b, s),
+    );
     return satirlar.map(Lot.json).toList();
   }
 
@@ -51,6 +66,34 @@ class StokDeposu {
         'p_lot': lotId,
         'p_aciklama': (aciklama == null || aciklama.trim().isEmpty) ? null : aciklama.trim(),
       });
+
+  Future<List<FireKaydi>> fireler() async {
+    try {
+      final satirlar = await _db
+          .from('stok_hareket')
+          .select('id, urun_id, miktar, fire_nedeni, tarih, geri_alindi, urun(ad, birim)')
+          .eq('tur', 'fire')
+          .order('tarih', ascending: false)
+          .limit(60);
+      return FireKaydi.grupla(satirlar);
+    } on PostgrestException {
+      return const []; // Göç henüz çalıştırılmadı
+    }
+  }
+
+  Future<void> fireGeriAl(String hareketId) => _db.rpc('fire_geri_al', params: {'p_hareket': hareketId});
+
+  Future<List<GecmisSayim>> gecmisSayimlar() async {
+    final satirlar = await _db
+        .from('sayim')
+        .select('id, tarih, durum, sayim_kalemi(id)')
+        .neq('durum', 'acik')
+        .order('tarih', ascending: false)
+        .limit(10);
+    return satirlar.map(GecmisSayim.json).toList();
+  }
+
+  Future<void> sayimGeriAl(String sayimId) => _db.rpc('sayim_geri_al', params: {'p_sayim': sayimId});
 
   Future<(String, List<SayimKalemi>)?> acikSayim() async {
     final sayim = await _db.from('sayim').select('id').eq('durum', 'acik').order('tarih', ascending: false).limit(1).maybeSingle();
@@ -92,4 +135,7 @@ class StokDeposu {
 
   /// Sayılan ile sistemdeki fark kadar düzeltme hareketi yazılır, sayım kapanır
   Future<void> sayimTamamla(String sayimId) => _db.rpc('sayim_tamamla', params: {'p_sayim': sayimId});
+
+  /// Açık sayımı stoka dokunmadan siler
+  Future<void> sayimVazgec(String sayimId) => _db.rpc('sayim_vazgec', params: {'p_sayim': sayimId});
 }

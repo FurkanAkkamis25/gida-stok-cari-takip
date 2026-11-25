@@ -48,8 +48,8 @@ void main() {
 
     expect(find.text('Yüksek'), findsOneWidget);
     expect(find.text('Düşük'), findsNothing);
-    // 15 adet × 30 ₺ alış fiyatı
-    expect(find.textContaining('15 adet', findRichText: true), findsOneWidget);
+    // 15 ad × 30 ₺ alış fiyatı
+    expect(find.textContaining('15 ad', findRichText: true), findsOneWidget);
     expect(find.textContaining('450,00 ₺', findRichText: true), findsOneWidget);
 
     await tester.tap(find.text('Düşük riskli partileri de göster'));

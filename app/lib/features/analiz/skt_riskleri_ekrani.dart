@@ -7,6 +7,7 @@ import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../shared/async_gorunum.dart';
 import '../oturum/oturum.dart';
+import '../oturum/profil.dart';
 import '../urun/urun.dart';
 import '../urun/urun_deposu.dart';
 import 'analiz.dart';
@@ -49,7 +50,9 @@ class _RisklerState extends ConsumerState<_Riskler> {
     final alisFiyatlari = {
       for (final u in ref.watch(urunListesiProvider).value ?? const <Urun>[]) u.id: u.alisFiyati,
     };
-    final maliyetGorur = ref.watch(profilProvider).value?.rol.alisFiyatiGorur ?? false;
+    final birimler = {for (final u in ref.watch(urunListesiProvider).value ?? const <Urun>[]) u.id: u.birim};
+    final rol = ref.watch(profilProvider).value?.rol;
+    final maliyetGorur = rol?.alisFiyatiGorur ?? false;
 
     return AsyncGorunum(
       deger: ref.watch(sktRiskleriProvider),
@@ -59,7 +62,7 @@ class _RisklerState extends ConsumerState<_Riskler> {
         return RefreshIndicator(
           onRefresh: () => ref.refresh(sktRiskleriProvider.future),
           child: ListView(padding: const EdgeInsets.all(16), children: [
-            const Text(
+            Text(
               'Satış hızına göre SKT\'si dolmadan satılamayacağı tahmin edilen partiler. '
               'Önce SKT\'si yakın parti satılır varsayımıyla hesaplanır.',
               style: TextStyle(color: Renk.soluk),
@@ -76,7 +79,12 @@ class _RisklerState extends ConsumerState<_Riskler> {
                 baslik: 'Riskli parti yok',
                 aciklama: 'SKT\'si yaklaşan partiler satış hızına göre zamanında tükeniyor.',
               ),
-            for (final r in gorunen) _RiskKarti(risk: r, birimMaliyet: maliyetGorur ? alisFiyatlari[r.urunId] : null),
+            for (final r in gorunen) _RiskKarti(
+                risk: r,
+                birim: birimler[r.urunId] ?? Birim.adet,
+                fireYazar: rol?.yapar(Yetki.depo) ?? false,
+                birimMaliyet: maliyetGorur ? alisFiyatlari[r.urunId] : null,
+              ),
           ]),
         );
       },
@@ -85,7 +93,10 @@ class _RisklerState extends ConsumerState<_Riskler> {
 }
 
 class _RiskKarti extends StatelessWidget {
-  const _RiskKarti({required this.risk, this.birimMaliyet});
+  const _RiskKarti({required this.risk, required this.birim, required this.fireYazar, this.birimMaliyet});
+
+  final Birim birim;
+  final bool fireYazar;
 
   final SktRiski risk;
   final double? birimMaliyet;
@@ -120,17 +131,17 @@ class _RiskKarti extends StatelessWidget {
               child: Text(r.seviye.etiket, style: TextStyle(color: renk, fontWeight: FontWeight.w700, fontSize: 12)),
             ),
           ]),
-          Text('Parti ${r.lotNo} · ${miktar(r.kalan)} adet · SKT ${_tarih.format(r.skt)} ($gunMetni)',
-              style: const TextStyle(color: Renk.soluk)),
+          Text('Parti ${r.lotNo} · ${miktar(r.kalan)} ${birim.kisa} · SKT ${_tarih.format(r.skt)} ($gunMetni)',
+              style: TextStyle(color: Renk.soluk)),
           Text(
             r.gunlukHiz > 0 ? 'Günde ortalama ${miktar(r.gunlukHiz)} satılıyor' : 'Son 30 günde satış yok',
-            style: const TextStyle(color: Renk.soluk),
+            style: TextStyle(color: Renk.soluk),
           ),
           if (r.tahminiFire > 0) ...[
             const SizedBox(height: 6),
             Text.rich(TextSpan(children: [
               const TextSpan(text: 'Tahmini fire: '),
-              TextSpan(text: '${miktar(r.tahminiFire)} adet', style: TextStyle(fontWeight: FontWeight.w700, color: renk)),
+              TextSpan(text: '${miktar(r.tahminiFire)} ${birim.kisa}', style: TextStyle(fontWeight: FontWeight.w700, color: renk)),
               if (birimMaliyet != null && birimMaliyet! > 0)
                 TextSpan(text: ' (${para(r.tahminiFire * birimMaliyet!)})', style: TextStyle(color: renk)),
             ])),
@@ -140,10 +151,10 @@ class _RiskKarti extends StatelessWidget {
           const SizedBox(height: 4),
           Wrap(spacing: 8, children: [
             TextButton(onPressed: () => context.push('/urun/${r.urunId}'), child: const Text('Ürün kartı')),
-            if (r.seviye == RiskSeviyesi.suresiGecti)
+            if (r.seviye == RiskSeviyesi.suresiGecti && fireYazar)
               TextButton(
                 style: TextButton.styleFrom(foregroundColor: Renk.kirmizi),
-                onPressed: () => context.push('/fire'),
+                onPressed: () => context.push('/fire?urun=${r.urunId}${r.lotId == null ? '' : '&parti=${r.lotId}'}'),
                 child: const Text('Fire kaydet'),
               ),
           ]),
@@ -164,7 +175,7 @@ class _Siparisler extends ConsumerWidget {
       veri: (liste) => RefreshIndicator(
         onRefresh: () => ref.refresh(siparisOnerileriProvider.future),
         child: ListView(padding: const EdgeInsets.all(16), children: [
-          const Text(
+          Text(
             '7 gün içinde bitmesi beklenen veya kritik seviyenin altındaki ürünler. '
             'Önerilen miktar 14 günlük satışı karşılar.',
             style: TextStyle(color: Renk.soluk),
@@ -184,10 +195,10 @@ class _Siparisler extends ConsumerWidget {
               ].join(' · ')),
               trailing: s.onerilenMiktar > 0
                   ? Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                      const Text('Öneri', style: TextStyle(color: Renk.soluk, fontSize: 12)),
-                      Text('+${miktar(s.onerilenMiktar)}', style: const TextStyle(fontWeight: FontWeight.w700, color: Renk.ana)),
+                      Text('Öneri', style: TextStyle(color: Renk.soluk, fontSize: 12)),
+                      Text('+${miktar(s.onerilenMiktar)}', style: TextStyle(fontWeight: FontWeight.w700, color: Renk.ana)),
                     ])
-                  : const Text('Satış yok', style: TextStyle(color: Renk.soluk, fontSize: 12)),
+                  : Text('Satış yok', style: TextStyle(color: Renk.soluk, fontSize: 12)),
             ),
         ]),
       ),

@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../core/format.dart';
 import '../../core/hata.dart';
+import '../../core/kimlik.dart';
 import '../../core/theme.dart';
 import '../../shared/async_gorunum.dart';
+import '../../shared/geri_al.dart';
+import '../../shared/geri_don.dart';
 import '../../shared/yenile.dart';
 import '../cari/cari.dart';
 import '../cari/cari_deposu.dart';
 import '../islem/islem_pencereleri.dart';
 import '../oturum/oturum.dart';
+import '../oturum/profil.dart';
 import 'kasa.dart';
 import 'kasa_deposu.dart';
 
@@ -34,6 +37,7 @@ class _KasaIslemEkraniState extends ConsumerState<KasaIslemEkrani> {
   String? _kategoriId;
   KasaYontemi _yontem = KasaYontemi.nakit;
   bool _kaydediliyor = false;
+  final _kayitId = yeniKimlik();
 
   bool get _gider => widget.tur == KasaTur.gider;
 
@@ -111,14 +115,19 @@ class _KasaIslemEkraniState extends ConsumerState<KasaIslemEkrani> {
             tur: widget.tur,
             tutar: tutar,
             yontem: _yontem,
+            kayitId: _kayitId,
             cariId: _cari?.id,
             giderKategoriId: _gider ? _kategoriId : null,
             aciklama: _aciklama.text,
           );
       verileriYenile(ref);
       if (!mounted) return;
-      bildir(context, '${widget.tur.baslik} kaydedildi · ${para(tutar)}');
-      context.pop();
+      final mesaj = '${widget.tur.baslik} kaydedildi · ${para(tutar)}';
+      final id = _kayitId;
+      ref.read(profilProvider).value!.rol.yapar(Yetki.iptal)
+          ? bildirGeriAl(context, mesaj, (kap) => kap.read(kasaDeposuProvider).iptalEt(id, 'Hemen geri alındı'))
+          : bildir(context, mesaj);
+      context.geriDon();
     } catch (e) {
       if (mounted) bildir(context, hataMesaji(e), hata: true);
     } finally {
@@ -134,12 +143,14 @@ class _KasaIslemEkraniState extends ConsumerState<KasaIslemEkrani> {
       KasaTur.gider => 'Kira, fatura gibi ürünle ilgisi olmayan harcamalar.',
     };
 
-    return Scaffold(
+    return CikisOnayi(
+      degisti: () => _tutar.text.trim().isNotEmpty,
+      child: Scaffold(
       appBar: AppBar(title: Text(widget.tur.baslik)),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text(aciklamaYardimi, style: const TextStyle(color: Renk.soluk)),
+          Text(aciklamaYardimi, style: TextStyle(color: Renk.soluk)),
           const SizedBox(height: 16),
           if (_gider)
             _GiderTurleri(secili: _kategoriId, onSecim: (id) => setState(() => _kategoriId = id), onYeni: _kategoriEkle)
@@ -180,7 +191,7 @@ class _KasaIslemEkraniState extends ConsumerState<KasaIslemEkrani> {
             const SizedBox(height: 8),
             Text(
               'Tutar açık borçtan fazla. Fazlası ${_cari!.tip.etiket.toLowerCase()} lehine alacak olarak kalır.',
-              style: const TextStyle(color: Renk.sari),
+              style: TextStyle(color: Renk.sari),
             ),
           ],
           const SizedBox(height: 16),
@@ -204,6 +215,7 @@ class _KasaIslemEkraniState extends ConsumerState<KasaIslemEkrani> {
                 : Text(widget.tur.kaydetEtiketi),
           ),
         ),
+      ),
       ),
     );
   }

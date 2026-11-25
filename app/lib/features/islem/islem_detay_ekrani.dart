@@ -7,6 +7,8 @@ import '../../core/format.dart';
 import '../../core/hata.dart';
 import '../../core/theme.dart';
 import '../../shared/async_gorunum.dart';
+import '../../shared/geri_al.dart';
+import '../../shared/iptal_penceresi.dart';
 import '../../shared/yenile.dart';
 import '../oturum/oturum.dart';
 import '../oturum/profil.dart';
@@ -26,12 +28,26 @@ class IslemDetayEkrani extends ConsumerWidget {
   final String islemId;
 
   Future<void> _iptal(BuildContext context, WidgetRef ref) async {
-    final neden = await showDialog<String>(context: context, builder: (_) => const _IptalPenceresi());
+    final neden = await iptalNedeniSor(context);
     if (neden == null) return;
     try {
       await ref.read(islemDeposuProvider).iptalEt(islemId, neden);
       verileriYenile(ref);
-      if (context.mounted) bildir(context, 'İşlem iptal edildi; stok ve kasa geri alındı');
+      if (context.mounted) {
+        bildirGeriAl(context, 'İşlem iptal edildi; stok ve kasa geri alındı',
+            (kap) => kap.read(islemDeposuProvider).iptalGeriAl(islemId), basari: 'İptal geri alındı');
+      }
+    } catch (e) {
+      if (context.mounted) bildir(context, hataMesaji(e), hata: true);
+    }
+  }
+
+  Future<void> _iptalGeriAl(BuildContext context, WidgetRef ref, IslemOzeti i) async {
+    if (!await iptaliGeriAlSor(context, '${i.tipAdi} · ${para(i.genelToplam)}') || !context.mounted) return;
+    try {
+      await ref.read(islemDeposuProvider).iptalGeriAl(islemId);
+      verileriYenile(ref);
+      if (context.mounted) bildir(context, 'İptal geri alındı');
     } catch (e) {
       if (context.mounted) bildir(context, hataMesaji(e), hata: true);
     }
@@ -67,9 +83,12 @@ class IslemDetayEkrani extends ConsumerWidget {
     );
     if (iade == null) return;
     try {
-      await ref.read(islemDeposuProvider).iadeKaydet(islem.id, iade.$1, paraIadesi: iade.$2);
+      final id = await ref.read(islemDeposuProvider).iadeKaydet(islem.id, iade.$1, paraIadesi: iade.$2);
       verileriYenile(ref);
-      if (context.mounted) bildir(context, 'İade kaydedildi');
+      if (!context.mounted) return;
+      ref.read(profilProvider).value!.rol.yapar(Yetki.iptal)
+          ? bildirGeriAl(context, 'İade kaydedildi', (kap) => kap.read(islemDeposuProvider).iptalEt(id, 'Hemen geri alındı'))
+          : bildir(context, 'İade kaydedildi');
     } catch (e) {
       if (context.mounted) bildir(context, hataMesaji(e), hata: true);
     }
@@ -85,7 +104,7 @@ class IslemDetayEkrani extends ConsumerWidget {
         tekrarDene: () => ref.invalidate(islemDetayProvider(islemId)),
         veri: (veri) {
           final (i, kalemler) = veri;
-          final iadeYetkisi = i.tip == 'satis' ? rol != Rol.depo : rol != Rol.satis;
+          final iadeYetkisi = rol.yapar(i.tip == 'satis' ? Yetki.satis : Yetki.depo);
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
@@ -100,15 +119,15 @@ class IslemDetayEkrani extends ConsumerWidget {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                           decoration: BoxDecoration(color: Renk.kirmiziAcik, borderRadius: BorderRadius.circular(6)),
-                          child: const Text('İPTAL', style: TextStyle(color: Renk.kirmizi, fontWeight: FontWeight.w700)),
+                          child: Text('İPTAL', style: TextStyle(color: Renk.kirmizi, fontWeight: FontWeight.w700)),
                         ),
                     ]),
                     const SizedBox(height: 4),
-                    Text(_tarihSaat.format(i.tarih), style: const TextStyle(color: Renk.soluk)),
-                    Text(i.cariAd ?? 'Perakende', style: const TextStyle(color: Renk.soluk)),
-                    if (i.aciklama != null) Text(i.aciklama!, style: const TextStyle(color: Renk.soluk)),
+                    Text(_tarihSaat.format(i.tarih), style: TextStyle(color: Renk.soluk)),
+                    Text(i.cariAd ?? 'Perakende', style: TextStyle(color: Renk.soluk)),
+                    if (i.aciklama != null) Text(i.aciklama!, style: TextStyle(color: Renk.soluk)),
                     if (i.iptal && i.iptalNedeni != null)
-                      Text('İptal nedeni: ${i.iptalNedeni}', style: const TextStyle(color: Renk.kirmizi)),
+                      Text('İptal nedeni: ${i.iptalNedeni}', style: TextStyle(color: Renk.kirmizi)),
                     const Divider(height: 24),
                     Row(children: [
                       const Text('Toplam'),
@@ -120,7 +139,7 @@ class IslemDetayEkrani extends ConsumerWidget {
               ),
               const SizedBox(height: 16),
               if (kalemler.isEmpty)
-                const Text('Ürünsüz işlem (sadece tutar)', style: TextStyle(color: Renk.soluk))
+                Text('Ürünsüz işlem (sadece tutar)', style: TextStyle(color: Renk.soluk))
               else
                 for (final k in kalemler)
                   ListTile(
@@ -149,7 +168,14 @@ class IslemDetayEkrani extends ConsumerWidget {
                   label: Text(i.tip == 'satis' ? 'Müşteriden İade Al' : 'Tedarikçiye İade Et'),
                   onPressed: () => _iade(context, ref, i, kalemler),
                 ),
-              if (!i.iptal && rol == Rol.patron) ...[
+              if (i.iptal && !i.tip.endsWith('_iade') && rol.yapar(Yetki.iptal))
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                  icon: const Icon(Icons.undo),
+                  label: const Text('İptali Geri Al'),
+                  onPressed: () => _iptalGeriAl(context, ref, i),
+                ),
+              if (!i.iptal && rol.yapar(Yetki.iptal)) ...[
                 const SizedBox(height: 8),
                 TextButton.icon(
                   style: TextButton.styleFrom(foregroundColor: Renk.kirmizi),
@@ -157,7 +183,7 @@ class IslemDetayEkrani extends ConsumerWidget {
                   label: const Text('İşlemi İptal Et'),
                   onPressed: () => _iptal(context, ref),
                 ),
-                const Text(
+                Text(
                   'Yanlış girilen işlemler için. Kayıt silinmez; stok, cari ve kasa etkileri geri alınır.',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: Renk.soluk, fontSize: 12),
@@ -167,47 +193,6 @@ class IslemDetayEkrani extends ConsumerWidget {
           );
         },
       ),
-    );
-  }
-}
-
-class _IptalPenceresi extends StatefulWidget {
-  const _IptalPenceresi();
-
-  @override
-  State<_IptalPenceresi> createState() => _IptalPenceresiState();
-}
-
-class _IptalPenceresiState extends State<_IptalPenceresi> {
-  final _neden = TextEditingController();
-  String? _hata;
-
-  @override
-  void dispose() {
-    _neden.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('İşlem iptal edilsin mi?'),
-      content: TextField(
-        controller: _neden,
-        autofocus: true,
-        decoration: InputDecoration(labelText: 'İptal nedeni', hintText: 'Örn. yanlış müşteri seçildi', errorText: _hata),
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Vazgeç')),
-        TextButton(
-          style: TextButton.styleFrom(foregroundColor: Renk.kirmizi),
-          onPressed: () {
-            if (_neden.text.trim().isEmpty) return setState(() => _hata = 'Neden yazın');
-            Navigator.pop(context, _neden.text.trim());
-          },
-          child: const Text('İptal Et'),
-        ),
-      ],
     );
   }
 }
@@ -243,6 +228,39 @@ class _IadePenceresiState extends State<_IadePenceresi> {
     setState(() => _miktarlar[i] = (_miktarlar[i] + fark).clamp(0, k.iadeEdilebilir).toDouble());
   }
 
+  /// Tartılı üründe (ör. 2,5 kg) ya da büyük adetlerde miktar elle yazılır
+  Future<void> _miktarYaz(int i) async {
+    final k = widget.kalemler[i];
+    final alan = TextEditingController(text: _miktarlar[i] == 0 ? '' : miktar(_miktarlar[i]));
+    final girilen = await showDialog<double>(
+      context: context,
+      builder: (c) {
+        void tamam() => Navigator.pop(c, miktarOku(alan.text, tartili: k.birim != Birim.adet) ?? 0);
+        return AlertDialog(
+          title: Text(k.urunAd),
+          content: TextField(
+            controller: alan,
+            autofocus: true,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: 'İade miktarı (${k.birim.kisa})',
+              helperText: 'En fazla ${miktar(k.iadeEdilebilir)} ${k.birim.kisa}',
+            ),
+            onSubmitted: (_) => tamam(),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c), child: const Text('Vazgeç')),
+            TextButton(onPressed: tamam, child: const Text('Tamam')),
+          ],
+        );
+      },
+    );
+    if (girilen == null || !mounted) return;
+    final adetli = k.birim == Birim.adet ? girilen.floorToDouble() : girilen;
+    if (adetli > k.iadeEdilebilir) bildir(context, 'En fazla ${miktar(k.iadeEdilebilir)} ${k.birim.kisa} iade edilebilir');
+    setState(() => _miktarlar[i] = adetli.clamp(0, k.iadeEdilebilir).toDouble());
+  }
+
   @override
   Widget build(BuildContext context) {
     final perakende = widget.islem.cariId == null;
@@ -250,7 +268,7 @@ class _IadePenceresiState extends State<_IadePenceresi> {
       padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(_satis ? 'Müşteriden iade al' : 'Tedarikçiye iade et', style: Theme.of(context).textTheme.titleMedium),
-        const Text('İade edilecek miktarları seçin', style: TextStyle(color: Renk.soluk)),
+        Text('İade edilecek miktarları seçin', style: TextStyle(color: Renk.soluk)),
         const SizedBox(height: 8),
         Flexible(
           child: ListView(shrinkWrap: true, children: [
@@ -261,9 +279,18 @@ class _IadePenceresiState extends State<_IadePenceresi> {
                 subtitle: Text('En fazla ${miktar(widget.kalemler[i].iadeEdilebilir)} ${widget.kalemler[i].birim.kisa}'),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                   IconButton(tooltip: 'Azalt', onPressed: () => _degistir(i, -1), icon: const Icon(Icons.remove_circle_outline)),
-                  SizedBox(
-                    width: 44,
-                    child: Text(miktar(_miktarlar[i]), textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () => _miktarYaz(i),
+                    child: Tooltip(
+                      message: 'Miktarı yaz',
+                      child: Container(
+                        width: 56,
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        decoration: BoxDecoration(border: Border.all(color: Renk.cizgi), borderRadius: BorderRadius.circular(8)),
+                        child: Text(miktar(_miktarlar[i]), textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700)),
+                      ),
+                    ),
                   ),
                   IconButton(tooltip: 'Artır', onPressed: () => _degistir(i, 1), icon: const Icon(Icons.add_circle_outline)),
                   if (widget.kalemler[i].birim != Birim.adet)
@@ -284,7 +311,7 @@ class _IadePenceresiState extends State<_IadePenceresi> {
                 : (_satis ? 'Tutar müşterinin borcundan düşülür' : 'Tutar tedarikçiye borcumuzdan düşülür')),
           )
         else
-          const Text('Perakende satışta iade tutarı nakit olarak geri ödenir.', style: TextStyle(color: Renk.soluk)),
+          Text('Perakende satışta iade tutarı nakit olarak geri ödenir.', style: TextStyle(color: Renk.soluk)),
         const SizedBox(height: 12),
         FilledButton(
           onPressed: _toplam <= 0

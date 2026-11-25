@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Stok Cari</string>
+	<string>Terazi</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -15,7 +15,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>stok_cari</string>
+	<string>Terazi</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -26,6 +26,12 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>tel</string>
+	</array>
+	<key>NSContactsUsageDescription</key>
+	<string>Müşteri ve tedarikçileri rehberden seçmek veya rehbere kaydetmek için kullanılır.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Ürün barkodlarını ve irsaliyeleri okutmak için kamera kullanılır.</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>

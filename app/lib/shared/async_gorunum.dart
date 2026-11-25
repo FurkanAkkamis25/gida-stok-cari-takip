@@ -34,7 +34,7 @@ class HataMesaji extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.cloud_off, size: 40, color: Renk.soluk),
+          Icon(Icons.cloud_off, size: 40, color: Renk.soluk),
           const SizedBox(height: 8),
           Text(mesaj, textAlign: TextAlign.center),
           if (tekrarDene != null) ...[
@@ -70,7 +70,7 @@ class BosDurum extends StatelessWidget {
           Text(baslik, style: Theme.of(context).textTheme.titleMedium, textAlign: TextAlign.center),
           if (aciklama != null) ...[
             const SizedBox(height: 4),
-            Text(aciklama!, style: const TextStyle(color: Renk.soluk), textAlign: TextAlign.center),
+            Text(aciklama!, style: TextStyle(color: Renk.soluk), textAlign: TextAlign.center),
           ],
           if (eylem != null) ...[const SizedBox(height: 16), eylem!],
         ]),
@@ -82,9 +82,11 @@ class BosDurum extends StatelessWidget {
 void bildir(BuildContext context, String mesaj, {bool hata = false}) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(
-      content: Text(mesaj),
-      backgroundColor: hata ? Renk.kirmizi : null,
-      behavior: SnackBarBehavior.floating,
-    ));
+    ..showSnackBar(bildirimCubugu(mesaj, hata: hata));
 }
+
+SnackBar bildirimCubugu(String mesaj, {bool hata = false}) => SnackBar(
+      content: Text(mesaj, style: hata ? const TextStyle(color: Colors.white) : null),
+      backgroundColor: hata ? Renk.kirmiziZemin : null,
+      behavior: SnackBarBehavior.floating,
+    );

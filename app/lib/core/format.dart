@@ -48,11 +48,38 @@ double? sayiOku(String metin) {
   if (s.contains(',')) {
     // Türk biçimi: nokta binlik, virgül ondalık
     s = s.replaceAll('.', '').replaceAll(',', '.');
-  } else if (RegExp(r'^\d{1,3}(\.\d{3})+$').hasMatch(s)) {
-    // Virgülsüz ve noktadan sonra hep üçlü gruplar: "1.500", "12.345.678" -> binlik ayırıcı
+  } else if (RegExp(r'^[1-9]\d{0,2}(\.\d{3})+$').hasMatch(s)) {
+    // Virgülsüz ve noktadan sonra hep üçlü gruplar: "1.500", "12.345.678" -> binlik ayırıcı.
+    // "0.250" binlik olamaz; ondalıktır.
     s = s.replaceAll('.', '');
   }
   return double.tryParse(s);
+}
+
+/// Miktar alanı için. Tartılı üründe (kg, lt) tek nokta ondalıktır: "1.250" -> 1,25 kg.
+/// Adetli üründe para ile aynı okunur: "1.500" -> 1500 adet.
+double? miktarOku(String metin, {required bool tartili}) {
+  final s = metin.trim().replaceAll(' ', '');
+  if (tartili && !s.contains(',') && '.'.allMatches(s).length == 1) return double.tryParse(s);
+  return sayiOku(s);
+}
+
+/// Türkçe alfabe sırası: "Çelik" C'den sonra, D'den önce gelir
+int turkceKarsilastir(String a, String b) {
+  const harfler = 'abcçdefgğhıijklmnoöpqrsştuüvwxyz';
+  // Dart'ın toLowerCase'i I ve İ'yi Türkçe çevirmez
+  String kucuk(String s) => s.trim().replaceAll('İ', 'i').replaceAll('I', 'ı').toLowerCase();
+  int deger(String h) {
+    final i = harfler.indexOf(h);
+    return i < 0 ? h.codeUnitAt(0) - 1000 : i; // rakam ve işaretler harflerden önce
+  }
+
+  final x = kucuk(a), y = kucuk(b);
+  for (var i = 0; i < x.length && i < y.length; i++) {
+    final f = deger(x[i]).compareTo(deger(y[i]));
+    if (f != 0) return f;
+  }
+  return x.length.compareTo(y.length);
 }
 
 /// Aramada Türkçe karakter ve büyük/küçük harf farkını yok sayar:

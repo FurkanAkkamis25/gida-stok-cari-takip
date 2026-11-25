@@ -96,4 +96,10 @@ set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a3';
 select case when aktif_firma_id() is null then 'TAMAM       Kapatılan çalışanın erişimi anında biter' else 'ACIK        Kapatılan çalışan hâlâ firmayı görüyor' end;
 select case when (select count(*) from urun) = 0 then 'TAMAM       Kapatılan çalışan ürünleri göremez' else 'ACIK        Kapatılan çalışan ürünleri görüyor' end;
 reset role;
+\echo '--- Çalışan silme'
+update kullanici set silinme=now() where id='00000000-0000-0000-0000-0000000000a3';
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
+set local role authenticated;
+select pg_temp.dene('Silinen çalışan yeniden açılır', '00000000-0000-0000-0000-0000000000a1', $$update kullanici set aktif=true where id='00000000-0000-0000-0000-0000000000a3'$$);
+reset role;
 rollback;

@@ -43,9 +43,9 @@ AsyncValue<List<Bildirim>> bildirimleriIzle(WidgetRef ref) {
   final cariler = rol.paraGorur
       ? ref.watch(cariListesiProvider)
       : const AsyncData(<Cari>[]);
-  final siparisler = rol == Rol.satis
-      ? const AsyncData(<SiparisOnerisi>[])
-      : ref.watch(siparisOnerileriProvider);
+  final siparisler = rol.yapar(Yetki.depo)
+      ? ref.watch(siparisOnerileriProvider)
+      : const AsyncData(<SiparisOnerisi>[]);
 
   for (final a in <AsyncValue<Object>>[riskler, cariler, siparisler]) {
     if (a case AsyncError(:final error, :final stackTrace)) {
@@ -79,7 +79,7 @@ List<Bildirim> bildirimleriOlustur(
         acil: true,
         baslik: '${r.urunAd}: SKT geçti',
         aciklama:
-            'Parti ${r.lotNo} · ${miktar(r.kalan)} adet satışa sunulmamalı',
+            'Parti ${r.lotNo} · ${miktar(r.kalan)} birim satışa sunulmamalı',
         yol: '/skt-riskleri',
       )
     else if (r.seviye == RiskSeviyesi.yuksek)
@@ -87,7 +87,7 @@ List<Bildirim> bildirimleriOlustur(
         tur: BildirimTuru.skt,
         baslik: '${r.urunAd}: SKT riski yüksek',
         aciklama:
-            'SKT\'ye ${r.kalanGun} gün · tahmini ${miktar(r.tahminiFire)} adet fire',
+            'SKT\'ye ${r.kalanGun} gün · tahmini ${miktar(r.tahminiFire)} birim fire',
         yol: '/skt-riskleri',
       ),
   for (final c in cariler)

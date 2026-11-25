@@ -6,6 +6,7 @@ import '../features/analiz/skt_riskleri_ekrani.dart';
 import '../features/ana_sayfa/ana_sayfa_ekrani.dart';
 import '../features/bildirim/bildirim_ekrani.dart';
 import '../features/calisan/calisanlar_ekrani.dart';
+import '../features/calisan/roller_ekrani.dart';
 import '../features/cari/cari.dart';
 import '../features/cari/cari_detay_ekrani.dart';
 import '../features/cari/cari_formu_ekrani.dart';
@@ -17,15 +18,41 @@ import '../features/islem/islem_ekrani.dart';
 import '../features/islem/islem_gecmisi_ekrani.dart';
 import '../features/irsaliye/irsaliye_ekrani.dart';
 import '../features/kasa/kasa.dart';
+import '../features/kasa/kasa_defteri_ekrani.dart';
 import '../features/kasa/kasa_islem_ekrani.dart';
+import '../features/kurulum/acilis_bakiye_ekrani.dart';
+import '../features/kurulum/acilis_stok_ekrani.dart';
+import '../features/kurulum/aktarim.dart';
+import '../features/kurulum/aktarim_ekrani.dart';
+import '../features/kurulum/hizli_urun_ekrani.dart';
+import '../features/kurulum/kurulum_ekrani.dart';
 import '../features/oturum/oturum.dart';
 import '../features/oturum/profil.dart';
+import '../features/personel/personel_ekrani.dart';
+import '../features/rapor/rapor_detay_ekrani.dart';
 import '../features/rapor/rapor_ekrani.dart';
 import '../features/stok/fire_ekrani.dart';
 import '../features/stok/sayim_ekrani.dart';
+import '../features/uretim/malzeme_cikis_ekrani.dart';
 import '../features/urun/urun_formu_ekrani.dart';
 import '../features/urun/urun_listesi_ekrani.dart';
 import '../shared/ana_iskelet.dart';
+import '../shared/masaustu.dart';
+import '../shared/tarih_araligi.dart';
+
+/// Rol bu sayfayı açabilir mi? (Asıl denetim veritabanındadır.)
+bool _acik(Rol rol, String yol) {
+  if (yol.startsWith('/kurulum') || yol == '/calisanlar' || yol == '/roller') return rol.yonetici;
+  return switch (yol) {
+    '/raporlar' => rol.yapar(Yetki.rapor),
+    _ when yol.startsWith('/rapor/') => rol.yapar(Yetki.rapor),
+    _ when yol.startsWith('/personel') => rol.yapar(Yetki.personel),
+    '/kasa' || '/tahsilat' || '/odeme' || '/gider' => rol.yapar(Yetki.kasa),
+    '/satis' => rol.yapar(Yetki.satis),
+    '/alis' || '/irsaliye' || '/fire' || '/sayim' || '/malzeme-cikis' => rol.yapar(Yetki.depo),
+    _ => true,
+  };
+}
 
 final routerProvider = Provider<GoRouter>((ref) {
   // Oturum veya rol değişince yönlendirme kuralları yeniden değerlendirilir
@@ -43,12 +70,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         return girisEkraninda ? null : '/giris';
       }
       if (girisEkraninda) return '/';
-      // Raporlar sadece yöneticiye açık
       final rol = ref.read(profilProvider).value?.rol;
-      const yoneticiEkranlari = {'/raporlar', '/calisanlar'};
-      if (yoneticiEkranlari.contains(durum.matchedLocation) && rol != null && rol != Rol.patron) {
-        return '/';
-      }
+      if (rol != null && !_acik(rol, durum.matchedLocation)) return '/';
       return null;
     },
     routes: [
@@ -67,7 +90,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/cariler',
-                builder: (_, _) => const CariListesiEkrani(),
+                builder: (_, d) => CariListesiEkrani(istek: d.extra),
               ),
             ],
           ),
@@ -75,7 +98,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/urunler',
-                builder: (_, _) => const UrunListesiEkrani(),
+                builder: (_, d) => UrunListesiEkrani(istek: d.extra),
               ),
             ],
           ),
@@ -87,29 +110,29 @@ final routerProvider = Provider<GoRouter>((ref) {
         ],
       ),
 
-      // Tam ekran sayfalar: profil yüklenene kadar bekletilir
-      ShellRoute(
-        builder: (_, _, sayfa) => ProfilKapisi(child: sayfa),
-        routes: [
+      // Tam ekran sayfalar: profil yüklenene kadar bekletilir. Ortak kabuk (ShellRoute) yerine
+      // her sayfa tek tek sarılır; kabuk içindeki sayfada geri oku çıkmıyordu.
+      // Tablolu sayfalar dışındakiler masaüstünde okunur genişlikte (DarSayfa) açılır
+      ...[
           // Kart formları (tam ekran)
           GoRoute(
             path: '/urun/yeni',
             builder: (_, durum) =>
-                UrunFormuEkrani(barkod: durum.uri.queryParameters['barkod']),
+                DarSayfa(child: UrunFormuEkrani(barkod: durum.uri.queryParameters['barkod'])),
           ),
           GoRoute(
             path: '/urun/:id',
             builder: (_, durum) =>
-                UrunFormuEkrani(urunId: durum.pathParameters['id']),
+                DarSayfa(child: UrunFormuEkrani(urunId: durum.pathParameters['id'])),
           ),
           GoRoute(
             path: '/cari/yeni',
-            builder: (_, durum) => CariFormuEkrani(
+            builder: (_, durum) => DarSayfa(child: CariFormuEkrani(
               tip:
                   CariTip.values
                       .asNameMap()[durum.uri.queryParameters['tip']] ??
                   CariTip.musteri,
-            ),
+            )),
           ),
           GoRoute(
             path: '/cari/:id',
@@ -119,7 +142,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/cari/:id/duzenle',
             builder: (_, durum) =>
-                CariFormuEkrani(cariId: durum.pathParameters['id']),
+                DarSayfa(child: CariFormuEkrani(cariId: durum.pathParameters['id'])),
           ),
 
           // Hızlı işlemler
@@ -143,31 +166,59 @@ final routerProvider = Provider<GoRouter>((ref) {
           for (final tur in KasaTur.values)
             GoRoute(
               path: '/${tur.name}',
-              builder: (_, d) => KasaIslemEkrani(
+              builder: (_, d) => DarSayfa(child: KasaIslemEkrani(
                 tur: tur,
                 cariId: d.uri.queryParameters['cari'],
-              ),
+              )),
             ),
-          GoRoute(path: '/fire', builder: (_, _) => const FireEkrani()),
-          GoRoute(path: '/irsaliye', builder: (_, _) => const IrsaliyeEkrani()),
-          GoRoute(path: '/sayim', builder: (_, _) => const SayimEkrani()),
+          GoRoute(path: '/malzeme-cikis', builder: (_, _) => const DarSayfa(child: MalzemeCikisEkrani())),
+          GoRoute(
+            path: '/fire',
+            builder: (_, d) => DarSayfa(
+              child: FireEkrani(urunId: d.uri.queryParameters['urun'], lotId: d.uri.queryParameters['parti']),
+            ),
+          ),
+          GoRoute(path: '/irsaliye', builder: (_, _) => const DarSayfa(child: IrsaliyeEkrani())),
+          GoRoute(path: '/sayim', builder: (_, _) => const DarSayfa(child: SayimEkrani())),
           GoRoute(
             path: '/islemler',
             builder: (_, _) => const IslemGecmisiEkrani(),
           ),
+          GoRoute(path: '/kasa', builder: (_, _) => const KasaDefteriEkrani()),
           GoRoute(
             path: '/islem/:id',
             builder: (_, d) =>
-                IslemDetayEkrani(islemId: d.pathParameters['id']!),
+                DarSayfa(child: IslemDetayEkrani(islemId: d.pathParameters['id']!)),
           ),
           GoRoute(
             path: '/skt-riskleri',
-            builder: (_, _) => const SktRiskleriEkrani(),
+            builder: (_, _) => const DarSayfa(child: SktRiskleriEkrani()),
           ),
-          GoRoute(path: '/calisanlar', builder: (_, _) => const CalisanlarEkrani()),
-          GoRoute(path: '/bildirimler', builder: (_, _) => const BildirimEkrani()),
-        ],
-      ),
+          GoRoute(path: '/calisanlar', builder: (_, _) => const DarSayfa(child: CalisanlarEkrani())),
+          GoRoute(path: '/kurulum', builder: (_, _) => const DarSayfa(child: KurulumEkrani())),
+          GoRoute(
+            path: '/kurulum/aktar/:tur',
+            builder: (_, d) => DarSayfa(
+              child: AktarimEkrani(tur: AktarimTuru.values.asNameMap()[d.pathParameters['tur']] ?? AktarimTuru.urun),
+            ),
+          ),
+          GoRoute(path: '/kurulum/hizli-urun', builder: (_, _) => const DarSayfa(child: HizliUrunEkrani())),
+          GoRoute(path: '/kurulum/stok', builder: (_, _) => const DarSayfa(child: AcilisStokEkrani())),
+          GoRoute(path: '/kurulum/bakiye', builder: (_, _) => const DarSayfa(child: AcilisBakiyeEkrani())),
+          GoRoute(
+            path: '/rapor/:tur',
+            builder: (_, d) => DarSayfa(
+              child: RaporDetayEkrani(
+                tur: RaporTuru.values.asNameMap()[d.pathParameters['tur']] ?? RaporTuru.borc,
+                aralik: d.extra as TarihAraligi?,
+              ),
+            ),
+          ),
+          GoRoute(path: '/personel', builder: (_, _) => const DarSayfa(child: PersonelEkrani())),
+          GoRoute(path: '/personel/:id', builder: (_, d) => DarSayfa(child: PersonelDetayEkrani(id: d.pathParameters['id']!))),
+          GoRoute(path: '/roller', builder: (_, _) => const DarSayfa(child: RollerEkrani())),
+          GoRoute(path: '/bildirimler', builder: (_, _) => const DarSayfa(child: BildirimEkrani())),
+      ].map((r) => GoRoute(path: r.path, builder: (c, d) => ProfilKapisi(child: r.builder!(c, d)))),
     ],
   );
 });

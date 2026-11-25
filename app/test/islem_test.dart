@@ -90,7 +90,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('Veresiye için müşteri seçin'), findsOneWidget);
 
-      await tester.tap(find.text('Müşteri seç'));
+      await tester.tap(find.text('Perakende satış'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Ahmet Yılmaz'));
       await tester.pumpAndSettle();
@@ -114,9 +114,64 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.search);
       await tester.pumpAndSettle();
 
-      expect(find.text('Barkod tanınmadı'), findsOneWidget);
+      expect(find.text('Barkod mevcut değil, lütfen ekleyin'), findsOneWidget);
       expect(find.text('Yeni ürün olarak ekle'), findsOneWidget);
       expect(find.text('Mevcut bir ürüne bağla'), findsOneWidget);
+    });
+
+    testWidgets('Hatalı yazılan barkod eklenmeye çalışılmaz', (tester) async {
+      await uygulamayiAc(tester, rol: Rol.satis);
+      await tester.tap(find.text('Satış').last);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), '8691234567891');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Barkod bulunamadı'), findsOneWidget);
+      expect(find.text('Yeni ürün olarak ekle'), findsNothing);
+    });
+
+    testWidgets('Fire ekranında kayıtlı olmayan barkod için ekleme sunulur', (tester) async {
+      await uygulamayiAc(tester, rol: Rol.depo);
+      await tester.ensureVisible(find.text('Fire').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Fire').last);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), '8691234567890');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      expect(find.text('Barkod mevcut değil, lütfen ekleyin'), findsOneWidget);
+      await tester.tap(find.text('Vazgeç'));
+      await tester.pumpAndSettle();
+    });
+
+    test('Barkod kontrol rakamı', () {
+      for (final k in ['8691234567890', '96385074', '036000291452', 'RAF-12', '2700012', '123456']) {
+        expect(barkodGecerli(k), isTrue, reason: k);
+      }
+      for (final k in ['8691234567891', '96385075', '', ' ']) {
+        expect(barkodGecerli(k), isFalse, reason: k);
+      }
+    });
+
+    testWidgets('Tutar girerek satış perakende başlar; müşteri seçilince veresiye, kaldırılınca nakit olur', (tester) async {
+      final depo = SahteIslemDeposu();
+      await uygulamayiAc(tester, rol: Rol.patron, islemDeposu: depo);
+      await tester.tap(find.text('Satış').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ürün seçmeden devam: sadece tutar gir'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextField, 'Tutar (₺)'), '150');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Perakende satış'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ahmet Yılmaz'));
+      await tester.pumpAndSettle();
+      expect(find.text('Kalan 150,00 ₺ müşterinin borcuna yazılacak'), findsOneWidget);
+      await tester.tap(find.byTooltip('Seçimi kaldır'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Satışı Kaydet'));
+      await tester.pumpAndSettle();
+      expect(depo.kaydedilenler.single, allOf(containsPair('odenen_tutar', 150.0), isNot(containsPair('cari_id', 'c1'))));
     });
 
     testWidgets('Sadece tutar girilerek ürünsüz satış yapılır; perakendede eksik ödeme engellenir', (tester) async {

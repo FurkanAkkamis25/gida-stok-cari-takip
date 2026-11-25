@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/format.dart';
 import '../../core/hata.dart';
 import '../../core/theme.dart';
 import '../../shared/async_gorunum.dart';
+import '../../shared/geri_al.dart';
+import '../../shared/geri_don.dart';
 import '../../shared/yenile.dart';
+import '../oturum/oturum.dart';
+import '../oturum/profil.dart';
 import '../urun/urun.dart';
+import '../urun/urun_deposu.dart';
 import 'stok.dart';
 import 'stok_deposu.dart';
 import 'urun_arama_alani.dart';
@@ -17,7 +21,11 @@ final _tarih = DateFormat('dd.MM.yyyy');
 
 /// Fire / zayi kaydı: ürün, parti (varsayılan: SKT'si en yakın), miktar ve sebep.
 class FireEkrani extends ConsumerStatefulWidget {
-  const FireEkrani({super.key});
+  const FireEkrani({super.key, this.urunId, this.lotId});
+
+  /// SKT riskinden gelindiyse ürün ve parti yeniden sorulmaz
+  final String? urunId;
+  final String? lotId;
 
   @override
   ConsumerState<FireEkrani> createState() => _FireEkraniState();
@@ -30,6 +38,37 @@ class _FireEkraniState extends ConsumerState<FireEkrani> {
   final _miktar = TextEditingController(text: '1');
   final _aciklama = TextEditingController();
   bool _kaydediliyor = false;
+
+  /// Hazır gelen ürün yüklenirken arama alanı görünüp kaybolmasın
+  late bool _yukleniyor = widget.urunId != null;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.urunId != null) _hazirUrun();
+  }
+
+  Future<void> _hazirUrun() async {
+    try {
+      final urunler = await ref.read(urunListesiProvider.future);
+      final lotlar = (await ref.read(acikLotlarProvider.future))[widget.urunId] ?? const <Lot>[];
+      if (!mounted) return;
+      final urun = urunler.where((u) => u.id == widget.urunId).firstOrNull;
+      if (urun == null) return;
+      _urunSec(urun, null, lotlar);
+      final lot = lotlar.where((l) => l.id == widget.lotId).firstOrNull;
+      if (lot == null) return;
+      setState(() {
+        _lotId = lot.id;
+        _miktar.text = sayiYaz(lot.kalan);
+        _neden = lot.sktGecti ? FireNeden.sktGecti : null;
+      });
+    } catch (e) {
+      if (mounted) bildir(context, hataMesaji(e), hata: true);
+    } finally {
+      if (mounted) setState(() => _yukleniyor = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -49,8 +88,10 @@ class _FireEkraniState extends ConsumerState<FireEkrani> {
     });
   }
 
+  double? get _girilen => miktarOku(_miktar.text, tartili: _urun?.birim != Birim.adet);
+
   String? _hata(List<Lot> lotlar) {
-    final m = sayiOku(_miktar.text);
+    final m = _girilen;
     if (_urun == null) return 'Ürün seçin';
     if (m == null || m <= 0) return 'Miktar girin';
     if (_neden == null) return 'Fire sebebini seçin';
@@ -66,15 +107,23 @@ class _FireEkraniState extends ConsumerState<FireEkrani> {
     try {
       await ref.read(stokDeposuProvider).fireKaydet(
             urunId: _urun!.id!,
-            miktar: sayiOku(_miktar.text)!,
+            miktar: _girilen!,
             neden: _neden!,
             lotId: _lotId,
             aciklama: _aciklama.text,
           );
       verileriYenile(ref);
       if (!mounted) return;
-      bildir(context, 'Fire kaydedildi · ${_urun!.ad} ${_miktar.text} ${_urun!.birim.kisa}');
-      context.pop();
+      final mesaj = 'Fire kaydedildi · ${_urun!.ad} ${miktar(_girilen!)} ${_urun!.birim.kisa}';
+      final urunId = _urun!.id!;
+      ref.read(profilProvider).value!.rol.yapar(Yetki.iptal)
+          ? bildirGeriAl(context, mesaj, (kap) async {
+              final depo = kap.read(stokDeposuProvider);
+              final son = (await depo.fireler()).where((f) => f.urunId == urunId && !f.geriAlindi).firstOrNull;
+              if (son != null) await depo.fireGeriAl(son.id);
+            })
+          : bildir(context, mesaj);
+      context.geriDon();
     } catch (e) {
       if (mounted) bildir(context, hataMesaji(e), hata: true);
     } finally {
@@ -92,15 +141,19 @@ class _FireEkraniState extends ConsumerState<FireEkrani> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text('Bozulan, SKT\'si geçen, kırılan veya kaybolan ürünleri stoktan düşer. '
+          Text('Bozulan, SKT\'si geçen, kırılan veya kaybolan ürünleri stoktan düşer. '
               'Fire tutarı raporlarda ayrıca gösterilir.', style: TextStyle(color: Renk.soluk)),
           const SizedBox(height: 16),
-          if (_urun == null)
+          if (_yukleniyor)
+            const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
+          else if (_urun == null) ...[
             UrunAramaAlani(
               ipucu: 'Fire verilecek ürünü ara veya okut',
               onSec: (u, m) => _urunSec(u, m, tumLotlar.value?[u.id] ?? const []),
-            )
-          else ...[
+            ),
+            const SizedBox(height: 20),
+            const _SonFireler(),
+          ] else ...[
             Card(
               child: ListTile(
                 title: Text(_urun!.ad, style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -157,7 +210,7 @@ class _FireEkraniState extends ConsumerState<FireEkrani> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
           child: FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Renk.kirmizi),
+            style: FilledButton.styleFrom(backgroundColor: Renk.kirmiziZemin, foregroundColor: Colors.white),
             onPressed: (_kaydediliyor || _urun == null) ? null : () => _kaydet(lotlar),
             child: _kaydediliyor
                 ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
@@ -166,5 +219,52 @@ class _FireEkraniState extends ConsumerState<FireEkrani> {
         ),
       ),
     );
+  }
+}
+
+/// Son fireler; yanlış girilen geri alınabilir
+class _SonFireler extends ConsumerWidget {
+  const _SonFireler();
+
+  Future<void> _geriAl(BuildContext context, WidgetRef ref, FireKaydi f) async {
+    final onay = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Fire geri alınsın mı?'),
+        content: Text('${f.urunAd} ${miktar(f.miktar)} ${f.birim.kisa} stoğa geri konur.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Vazgeç')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Geri al')),
+        ],
+      ),
+    );
+    if (onay != true || !context.mounted) return;
+    try {
+      await ref.read(stokDeposuProvider).fireGeriAl(f.id);
+      verileriYenile(ref);
+      if (context.mounted) bildir(context, 'Fire geri alındı');
+    } catch (e) {
+      if (context.mounted) bildir(context, hataMesaji(e), hata: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final liste = ref.watch(fireListesiProvider).value ?? const <FireKaydi>[];
+    final geriAlir = ref.watch(profilProvider).value!.rol.yapar(Yetki.iptal);
+    if (liste.isEmpty) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const Text('Son fireler', style: TextStyle(fontWeight: FontWeight.w700)),
+      for (final f in liste.take(20))
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(
+            '${f.urunAd} · ${miktar(f.miktar)} ${f.birim.kisa}',
+            style: f.geriAlindi ? TextStyle(decoration: TextDecoration.lineThrough, color: Renk.soluk) : null,
+          ),
+          subtitle: Text('${_tarih.format(f.tarih)} · ${f.neden.etiket}${f.geriAlindi ? ' · geri alındı' : ''}'),
+          trailing: f.geriAlindi || !geriAlir ? null : TextButton(onPressed: () => _geriAl(context, ref, f), child: const Text('Geri al')),
+        ),
+    ]);
   }
 }

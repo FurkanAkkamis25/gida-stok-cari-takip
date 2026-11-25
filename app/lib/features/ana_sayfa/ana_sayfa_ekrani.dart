@@ -3,13 +3,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/format.dart';
+import '../../core/tercihler.dart';
 import '../../core/theme.dart';
 import '../../shared/async_gorunum.dart';
-import '../../core/hata.dart';
+import '../../shared/masaustu.dart';
 import '../bildirim/bildirim_ekrani.dart';
-import '../calisan/calisanlar_ekrani.dart';
+import '../islem/islem_deposu.dart';
+import '../islem/islem_gecmisi_ekrani.dart';
+import '../kurulum/kurulum_ekrani.dart';
 import '../oturum/oturum.dart';
 import '../oturum/profil.dart';
+import '../oturum/profil_menusu.dart';
+import '../uretim/uretim.dart';
+import 'hizli_islemler.dart';
 import 'ozet.dart';
 
 class AnaSayfaEkrani extends ConsumerWidget {
@@ -20,6 +26,8 @@ class AnaSayfaEkrani extends ConsumerWidget {
     // AnaIskelet profil yüklenmeden bu ekranı göstermez
     final profil = ref.watch(profilProvider).value!;
     final ozet = ref.watch(anaSayfaOzetiProvider);
+    final genis = masaustu(context);
+    final uretim = ref.watch(uretimYaparProvider).value ?? false;
 
     return Scaffold(
       appBar: AppBar(
@@ -27,18 +35,29 @@ class AnaSayfaEkrani extends ConsumerWidget {
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(
             'Merhaba, ${profil.adSoyad.split(' ').first}',
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Renk.soluk),
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Renk.soluk),
           ),
           Text(profil.firmaAd, overflow: TextOverflow.ellipsis),
         ]),
         actions: [
           const BildirimZili(),
-          IconButton(
-            tooltip: 'İşlem geçmişi',
-            icon: const Icon(Icons.history),
-            onPressed: () => context.push('/islemler'),
-          ),
-          _ProfilMenusu(profil: profil),
+          // Masaüstünde işlem geçmişi ve hesap menüsü yan menüdedir
+          if (genis)
+            IconButton(
+              tooltip: 'Yenile',
+              icon: const Icon(Icons.refresh),
+              onPressed: () => ref
+                ..invalidate(anaSayfaOzetiProvider)
+                ..invalidate(islemListesiProvider),
+            )
+          else ...[
+            IconButton(
+              tooltip: 'İşlem geçmişi',
+              icon: const Icon(Icons.history),
+              onPressed: () => context.push('/islemler'),
+            ),
+            ProfilMenusu(profil: profil),
+          ],
         ],
       ),
       body: RefreshIndicator(
@@ -46,35 +65,19 @@ class AnaSayfaEkrani extends ConsumerWidget {
         child: AsyncGorunum(
           deger: ozet,
           tekrarDene: () => ref.invalidate(anaSayfaOzetiProvider),
-          veri: (o) => ListView(
+          veri: (o) => genis ? _MasaustuPano(ozet: o, rol: profil.rol, uyarilar: _uyarilar(context, o, profil.rol)) : ListView(
             padding: const EdgeInsets.all(16),
-            children: switch (profil.rol) {
-              Rol.patron => [
-                  _OzetKarti(ozet: o),
-                  ..._uyarilar(context, o, profil.rol),
-                  const _HizliIslemler(islemler: [
-                    _satis, _malGeldi, _tahsilat,
-                    ('Ödeme', Icons.north_east, '/odeme'),
-                    _gider, _fire,
-                  ]),
-                  const _AkilliOneriler(),
-                ],
-              Rol.satis => [
-                  _GunlukKart(ozet: o),
-                  ..._uyarilar(context, o, profil.rol),
-                  const _HizliIslemler(islemler: [_satis, _tahsilat, _gider]),
-                ],
-              Rol.depo => [
-                  ..._uyarilar(context, o, profil.rol),
-                  const _HizliIslemler(sutun: 2, islemler: [
-                    _malGeldi,
-                    ('İrsaliye Okut', Icons.document_scanner_outlined, '/irsaliye'),
-                    _fire,
-                    ('Sayım', Icons.fact_check_outlined, '/sayim'),
-                  ]),
-                  const _AkilliOneriler(),
-                ],
-            },
+            children: [
+              if (profil.rol.yonetici) const KurulumKarti(),
+              if (profil.rol.yonetici)
+                _OzetKarti(ozet: o)
+              else if (profil.rol.yapar(Yetki.satis) && profil.rol.paraGorur)
+                _GunlukKart(ozet: o),
+              _UyariSatiri(ozet: o, rol: profil.rol),
+              if (hizliIslemler(profil.rol, uretim: uretim) case final islemler when islemler.isNotEmpty)
+                _HizliIslemler(sutun: profil.rol.yapar(Yetki.satis) ? 3 : 2, islemler: islemler),
+              if (profil.rol.yapar(Yetki.depo)) const _AkilliOneriler(),
+            ],
           ),
         ),
       ),
@@ -90,94 +93,109 @@ class AnaSayfaEkrani extends ConsumerWidget {
             zemin: Renk.kirmiziAcik,
             onTap: () => context.push('/skt-riskleri'),
           ),
-        if (rol != Rol.depo && o.vadesiGecenCari > 0)
+        if (rol.paraGorur && o.vadesiGecenCari > 0)
           _Uyari(
             metin: '${o.vadesiGecenCari} carinin vadesi geçti',
             ikon: Icons.schedule,
             renk: Renk.sari,
             zemin: Renk.sariAcik,
-            onTap: () => context.go('/cariler'),
+            onTap: () => context.go('/cariler', extra: Object()),
           ),
-        if (rol != Rol.satis && o.kritikUrun > 0)
+        if (rol.yapar(Yetki.depo) && o.kritikUrun > 0)
           _Uyari(
             metin: '${o.kritikUrun} ürün kritik seviyede',
             ikon: Icons.inventory_2_outlined,
             renk: Renk.sari,
             zemin: Renk.sariAcik,
-            onTap: () => context.go('/urunler'),
+            onTap: () => context.go('/urunler', extra: Object()),
           ),
       ];
 }
 
-typedef _Islem = (String etiket, IconData ikon, String yol);
-const _Islem _satis = ('Satış', Icons.point_of_sale, '/satis');
-const _Islem _malGeldi = ('Mal Geldi', Icons.local_shipping_outlined, '/alis');
-const _Islem _tahsilat = ('Tahsilat', Icons.south_west, '/tahsilat');
-const _Islem _gider = ('Gider', Icons.receipt_long_outlined, '/gider');
-const _Islem _fire = ('Fire', Icons.delete_sweep_outlined, '/fire');
+/// Geniş ekran panosu: üstte rakamlar, solda son işlemler, sağda yapılacaklar
+class _MasaustuPano extends ConsumerWidget {
+  const _MasaustuPano({required this.ozet, required this.rol, required this.uyarilar});
 
-class _ProfilMenusu extends ConsumerWidget {
-  const _ProfilMenusu({required this.profil});
-  final Profil profil;
-
-  Future<void> _sifreDegistir(BuildContext context, WidgetRef ref) async {
-    final sifre = await sifreSor(context, baslik: 'Şifremi değiştir');
-    if (sifre == null) return;
-    try {
-      await ref.read(oturumServisiProvider).sifreDegistir(sifre);
-      if (context.mounted) bildir(context, 'Şifreniz değiştirildi');
-    } catch (e) {
-      if (context.mounted) bildir(context, hataMesaji(e), hata: true);
-    }
-  }
+  final AnaSayfaOzeti ozet;
+  final Rol rol;
+  final List<Widget> uyarilar;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return PopupMenuButton<void>(
-      tooltip: 'Hesap',
-      icon: CircleAvatar(
-        radius: 16,
-        backgroundColor: Renk.anaAcik,
-        child: Text(profil.adSoyad.characters.first.toUpperCase(),
-            style: const TextStyle(color: Renk.ana, fontWeight: FontWeight.w700)),
-      ),
-      itemBuilder: (_) => [
-        PopupMenuItem(
-          enabled: false,
-          child: ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(profil.adSoyad, style: const TextStyle(color: Colors.black87)),
-            subtitle: Text(profil.rol.etiket),
-          ),
-        ),
-        const PopupMenuDivider(),
-        if (profil.rol == Rol.patron)
-          PopupMenuItem(
-            onTap: () => context.push('/calisanlar'),
-            child: const ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(Icons.group_outlined),
-              title: Text('Çalışanlar'),
+    final o = ozet;
+    return IcerikAlani(children: [
+      if (rol.yonetici) const KurulumKarti(),
+      if (rol.yonetici)
+        EsitSatir(children: [
+            OzetKutusu(baslik: 'Kasa', deger: paraKisa(o.kasa), alt: 'nakit ${paraKisa(o.nakit)} · banka ${paraKisa(o.kart + o.havale)}', ikon: Icons.account_balance_wallet_outlined, vurgulu: true),
+            OzetKutusu(baslik: 'Alacak', deger: paraKisa(o.alacak), alt: 'müşterilerden', ikon: Icons.south_west),
+            OzetKutusu(baslik: 'Borç', deger: paraKisa(o.borc), alt: 'ödenecek', ikon: Icons.north_east),
+            OzetKutusu(baslik: 'Bugün satış', deger: paraKisa(o.bugunSatis), ikon: Icons.point_of_sale, alt: 'KDV dahil'),
+            OzetKutusu(baslik: 'Bugün tahsilat', deger: paraKisa(o.bugunTahsilat), ikon: Icons.payments_outlined, alt: 'kasaya giren'),
+        ])
+      else if (rol.yapar(Yetki.satis) && rol.paraGorur)
+        EsitSatir(children: [
+            OzetKutusu(baslik: 'Bugün satış', deger: paraKisa(o.bugunSatis), ikon: Icons.point_of_sale, vurgulu: true, alt: 'KDV dahil'),
+            OzetKutusu(baslik: 'Bugün tahsilat', deger: paraKisa(o.bugunTahsilat), ikon: Icons.payments_outlined, alt: 'kasaya giren'),
+            OzetKutusu(baslik: 'Vadesi geçen cari', deger: '${o.vadesiGecenCari}', ikon: Icons.schedule, alt: 'takip edilmeli'),
+        ])
+      else
+        EsitSatir(children: [
+            OzetKutusu(baslik: 'Kritik ürün', deger: '${o.kritikUrun}', ikon: Icons.inventory_2_outlined, vurgulu: true, alt: 'stok seviyesinin altında'),
+            OzetKutusu(baslik: 'SKT riski', deger: '${o.sktRiskliLot}', ikon: Icons.warning_amber_rounded, alt: 'yüksek riskli parti'),
+        ]),
+      const SizedBox(height: 20),
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(
+          flex: 3,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            BolumBasligi(
+              'Son işlemler',
+              eylem: TextButton(onPressed: () => context.go('/islemler'), child: const Text('Tümünü gör')),
             ),
-          ),
-        PopupMenuItem(
-          onTap: () => _sifreDegistir(context, ref),
-          child: const ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(Icons.lock_outline),
-            title: Text('Şifremi değiştir'),
-          ),
+            AsyncGorunum(
+              deger: ref.watch(islemListesiProvider),
+              tekrarDene: () => ref.invalidate(islemListesiProvider),
+              veri: (liste) => liste.isEmpty
+                  ? Card(
+                      child: Padding(
+                        padding: EdgeInsets.all(32),
+                        child: Text('Henüz işlem yok', textAlign: TextAlign.center, style: TextStyle(color: Renk.soluk)),
+                      ),
+                    )
+                  : IslemTablosu(islemler: liste.take(8).toList()),
+            ),
+          ]),
         ),
-        PopupMenuItem(
-          onTap: () => ref.read(oturumServisiProvider).cikisYap(),
-          child: const ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(Icons.logout),
-            title: Text('Çıkış yap'),
-          ),
+        const SizedBox(width: 20),
+        Expanded(
+          flex: 2,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const BolumBasligi('Hızlı işlemler'),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final (etiket, ikon, yol) in hizliIslemler(rol, uretim: ref.watch(uretimYaparProvider).value ?? false))
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+                  icon: Icon(ikon, size: 18, color: _islemRengi(yol).$1),
+                  label: Text(etiket, style: TextStyle(color: Renk.yazi, fontSize: 13)),
+                  onPressed: () => context.push(yol),
+                ),
+            ]),
+            const SizedBox(height: 20),
+            const BolumBasligi('Dikkat gerektirenler'),
+            if (uyarilar.isEmpty)
+              Card(
+                child: Padding(
+                  padding: EdgeInsets.all(20),
+                  child: Text('Şu an dikkat gerektiren bir şey yok', style: TextStyle(color: Renk.soluk)),
+                ),
+              )
+            else
+              ...uyarilar,
+          ]),
         ),
-      ],
-    );
+      ]),
+    ]);
   }
 }
 
@@ -188,27 +206,111 @@ class _OzetKarti extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final o = ozet;
     return _YesilKart(children: [
-      const Text('Kasa', style: _YesilKart.etiket),
-      const SizedBox(height: 2),
-      FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text(paraKisa(ozet.kasa), style: _YesilKart.buyuk),
+      InkWell(
+        onTap: () => context.push('/kasa'),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Row(children: [
+            Expanded(child: Text('Kasadaki toplam', style: _YesilKart.etiket)),
+            Text('Kasa defteri', style: _YesilKart.etiket),
+            Icon(Icons.chevron_right, size: 18, color: Colors.white70),
+          ]),
+          const SizedBox(height: 2),
+          FittedBox(fit: BoxFit.scaleDown, child: Text(paraKisa(o.kasa), style: _YesilKart.buyuk)),
+          const SizedBox(height: 6),
+          _KasaDagilimi(ozet: o),
+        ]),
       ),
-      const SizedBox(height: 16),
+      const SizedBox(height: 12),
       Row(children: [
-        Expanded(child: _MiniPanel(baslik: 'Alacak', deger: paraKisa(ozet.alacak), ikon: Icons.south_west)),
+        Expanded(
+          child: _MiniPanel(
+            baslik: 'Alacak',
+            deger: paraKisa(o.alacak),
+            ikon: Icons.south_west,
+            alt: o.gecikenAlacak > 0 ? 'geciken ${paraKisa(o.gecikenAlacak)}' : null,
+            onTap: () => context.go('/cariler'),
+          ),
+        ),
         const SizedBox(width: 10),
-        Expanded(child: _MiniPanel(baslik: 'Borç', deger: paraKisa(ozet.borc), ikon: Icons.north_east)),
+        Expanded(
+          child: _MiniPanel(
+            baslik: 'Borç',
+            deger: paraKisa(o.borc),
+            ikon: Icons.north_east,
+            alt: o.gecikenAlacak > 0 ? 'ödenecek' : null,
+            onTap: () => context.go('/cariler'),
+          ),
+        ),
       ]),
-      const SizedBox(height: 14),
-      _YesilKart.satir('Bugün satış / tahsilat', '${paraKisa(ozet.bugunSatis)} / ${paraKisa(ozet.bugunTahsilat)}'),
+      const Divider(color: Colors.white24, height: 22),
+      Row(children: [
+        for (final (ad, deger) in [
+          ('Bugün satış', paraKisa(o.bugunSatis)),
+          ('Giren', '${o.bugunTahsilat > 0 ? '+' : ''}${paraKisa(o.bugunTahsilat)}'),
+          ('Çıkan', '${o.bugunCikan > 0 ? '−' : ''}${paraKisa(o.bugunCikan)}'),
+        ])
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(ad, style: _YesilKart.etiket, overflow: TextOverflow.ellipsis),
+              FittedBox(fit: BoxFit.scaleDown, child: Text(deger, style: _YesilKart._kalin)),
+            ]),
+          ),
+      ]),
+    ]);
+  }
+}
+
+/// Nakit, kart ve bankadaki paranın tutarı ve oranı
+class _KasaDagilimi extends StatelessWidget {
+  const _KasaDagilimi({required this.ozet});
+  final AnaSayfaOzeti ozet;
+
+  @override
+  Widget build(BuildContext context) {
+    final parcalar = [
+      ('Nakit', ozet.nakit, Colors.white),
+      ('Kart', ozet.kart, const Color(0xFF9BE3C8)),
+      ('Havale', ozet.havale, const Color(0xFFF3D27A)),
+    ];
+    // Eksi bakiye çubukta gösterilemez; tutar olarak yazılır
+    final arti = parcalar.where((p) => p.$2 > 0).toList();
+    return Column(children: [
+      if (arti.isNotEmpty)
+        ClipRRect(
+          borderRadius: BorderRadius.circular(6),
+          child: Row(children: [
+            for (final (_, tutar, renk) in arti)
+              Expanded(flex: (tutar * 100).round().clamp(1, 1 << 30), child: Container(height: 8, color: renk)),
+          ]),
+        ),
+      const SizedBox(height: 8),
+      Row(children: [
+        for (final (ad, tutar, renk) in parcalar)
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Container(width: 8, height: 8, decoration: BoxDecoration(color: renk, shape: BoxShape.circle)),
+                const SizedBox(width: 5),
+                Flexible(child: Text(ad, style: _YesilKart.etiket, overflow: TextOverflow.ellipsis)),
+              ]),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text('${tutar < -.5 ? '−' : ''}${paraKisa(tutar.abs())}', style: _YesilKart._kalin),
+              ),
+            ]),
+          ),
+      ]),
     ]);
   }
 }
 
 class _MiniPanel extends StatelessWidget {
-  const _MiniPanel({required this.baslik, required this.deger, required this.ikon});
+  const _MiniPanel({required this.baslik, required this.deger, required this.ikon, this.alt, this.onTap});
+
+  final String? alt;
+  final VoidCallback? onTap;
 
   final String baslik;
   final String deger;
@@ -216,7 +318,9 @@ class _MiniPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(color: Colors.white.withValues(alpha: .1), borderRadius: BorderRadius.circular(14)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -227,7 +331,10 @@ class _MiniPanel extends StatelessWidget {
         ]),
         const SizedBox(height: 4),
         FittedBox(fit: BoxFit.scaleDown, child: Text(deger, style: _YesilKart.orta)),
+        if (alt != null)
+          FittedBox(fit: BoxFit.scaleDown, child: Text(alt!, style: const TextStyle(color: Colors.white70, fontSize: 12))),
       ]),
+      ),
     );
   }
 }
@@ -261,33 +368,75 @@ class _YesilKart extends StatelessWidget {
   static const orta = TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800);
   static const _kalin = TextStyle(color: Colors.white, fontWeight: FontWeight.w700);
 
-  /// Tutar sığmazsa kesilmez, küçülür
-  static Widget satir(String sol, String sag) => Row(children: [
-        Expanded(child: Text(sol, style: etiket)),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Align(
-            alignment: Alignment.centerRight,
-            child: FittedBox(fit: BoxFit.scaleDown, child: Text(sag, style: _kalin)),
-          ),
-        ),
-      ]);
-
   @override
   Widget build(BuildContext context) {
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Renk.anaKoyu, Renk.ana],
+          colors: [Renk.anaKoyu, Renk.anaZemin],
         ),
         borderRadius: BorderRadius.circular(24),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
     );
+  }
+}
+
+/// Telefonda tek satırlık uyarı özeti; gün boyu gizlenebilir
+class _UyariSatiri extends ConsumerWidget {
+  const _UyariSatiri({required this.ozet, required this.rol});
+
+  final AnaSayfaOzeti ozet;
+  final Rol rol;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sayilar = [
+      ozet.sktRiskliLot,
+      rol.paraGorur ? ozet.vadesiGecenCari : 0,
+      rol.yapar(Yetki.depo) ? ozet.kritikUrun : 0,
+    ];
+    ref.watch(gizliUyariProvider);
+    final gizleyici = ref.read(gizliUyariProvider.notifier);
+    if (sayilar.every((s) => s == 0) || gizleyici.gizli(sayilar, DateTime.now())) return const SizedBox.shrink();
+    final parcalar = [
+      ('SKT', Icons.warning_amber_rounded, Renk.kirmizi, () => context.push('/skt-riskleri')),
+      ('Vade', Icons.schedule, Renk.sari, () => context.go('/cariler', extra: Object())),
+      ('Kritik', Icons.inventory_2_outlined, Renk.sari, () => context.go('/urunler', extra: Object())),
+    ];
+    return Row(children: [
+      Expanded(
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(children: [
+            for (final (i, (ad, ikon, renk, git)) in parcalar.indexed)
+              if (sayilar[i] > 0)
+                InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: git,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(ikon, size: 16, color: renk),
+                      const SizedBox(width: 4),
+                      Text('$ad ${sayilar[i]}', style: TextStyle(color: renk, fontSize: 13, fontWeight: FontWeight.w700)),
+                    ]),
+                  ),
+                ),
+          ]),
+        ),
+      ),
+      IconButton(
+        tooltip: 'Bugün gösterme',
+        visualDensity: VisualDensity.compact,
+        icon: Icon(Icons.close, size: 18, color: Renk.soluk),
+        onPressed: () => gizleyici.gizle(sayilar, DateTime.now()),
+      ),
+    ]);
   }
 }
 
@@ -317,11 +466,11 @@ class _Uyari extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: Row(children: [
-              CircleAvatar(radius: 16, backgroundColor: Colors.white, child: Icon(ikon, color: renk, size: 18)),
+              Icon(ikon, color: renk, size: 18),
               const SizedBox(width: 10),
-              Expanded(child: Text(metin, style: TextStyle(color: renk, fontWeight: FontWeight.w700))),
+              Expanded(child: Text(metin, style: TextStyle(color: renk, fontSize: 13, fontWeight: FontWeight.w600))),
               Icon(Icons.chevron_right, color: renk),
             ]),
           ),
@@ -343,7 +492,7 @@ class _Uyari extends StatelessWidget {
 class _HizliIslemler extends StatelessWidget {
   const _HizliIslemler({required this.islemler, this.sutun = 3});
 
-  final List<_Islem> islemler;
+  final List<HizliIslem> islemler;
   final int sutun;
 
   @override
@@ -352,7 +501,7 @@ class _HizliIslemler extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 12),
-        const Text(
+        Text(
           'Hızlı işlemler',
           style: TextStyle(color: Renk.yazi, fontSize: 16, fontWeight: FontWeight.w800),
         ),
@@ -413,7 +562,7 @@ class _AkilliOneriler extends StatelessWidget {
           leading: Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(color: Renk.anaAcik, borderRadius: BorderRadius.circular(10)),
-            child: const Icon(Icons.auto_awesome, color: Renk.ana),
+            child: Icon(Icons.auto_awesome, color: Renk.ana),
           ),
           title: const Text('Akıllı Öneriler', style: TextStyle(fontWeight: FontWeight.w600)),
           subtitle: const Text('SKT riski ve sipariş önerisi'),

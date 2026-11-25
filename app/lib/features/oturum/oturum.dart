@@ -24,7 +24,14 @@ final profilProvider = FutureProvider<Profil?>((ref) async {
       .select('id, ad_soyad, rol, firma:firma_id(id, ad)')
       .eq('id', istemci.auth.currentUser!.id)
       .maybeSingle();
-  return satir == null ? null : Profil.json(satir);
+  if (satir == null) return null;
+  if (satir['rol'] != 'ozel') return Profil.json(satir);
+  final ozel = await istemci
+      .from('kullanici')
+      .select('rol:rol_id(id, ad, yetkiler)')
+      .eq('id', satir['id'] as String)
+      .single();
+  return Profil.json(satir, ozelRol: Rol.ozelJson(ozel['rol'] as Map<String, dynamic>));
 });
 
 final oturumServisiProvider = Provider((ref) => OturumServisi(ref.watch(supabaseProvider)));

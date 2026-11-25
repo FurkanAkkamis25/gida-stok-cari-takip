@@ -39,7 +39,14 @@ void main() {
     test('Değişim yüzdesi', () {
       expect(degisim(120, 100), 20);
       expect(degisim(80, 100), -20);
-      expect(degisim(50, -100), 150); // zarardan kâra
+      expect(degisim(50, -100), isNull); // zarara göre yüzde anlamsız
+      expect(degisim(7073, 100), isNull); // %6973 yazılmaz
+      expect(degisim(1090, 100), 990);
+      final bas = DateTime(2026, 10, 1);
+      expect(karsilastirilabilir(DateTime(2026, 11, 20), bas), isFalse); // önceki dönemde kullanılmıyordu
+      expect(karsilastirilabilir(DateTime(2026, 10, 20), bas), isFalse); // dönemin ortasında başladı
+      expect(karsilastirilabilir(DateTime(2026, 10, 3), bas), isTrue);
+      expect(karsilastirilabilir(DateTime(2026, 5, 1), bas), isTrue);
       expect(degisim(10, 0), isNull);
     });
   });
@@ -76,6 +83,26 @@ void main() {
     expect(find.text('-%50'), findsOneWidget); // gider 100 -> 50 (iyi, yeşil)
     expect(find.text('Deterjan'), findsOneWidget);
     expect(find.text('Kira'), findsOneWidget);
+
+    // Takvimle aralık: hazır dönemin yerine geçer, hazır döneme dokununca kalkar
+    await tester.ensureVisible(find.text('Tarih seç'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tarih seç'));
+    await tester.pumpAndSettle();
+    final gun = find.text('${DateTime.now().day}').last;
+    await tester.tap(gun);
+    await tester.pumpAndSettle();
+    await tester.tap(gun);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Uygula'));
+    await tester.pumpAndSettle();
+    expect(find.text('28,86 ₺'), findsNothing);
+    await tester.ensureVisible(find.text('Bu ay'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bu ay'));
+    await tester.pumpAndSettle();
+    expect(find.text('28,86 ₺'), findsOneWidget);
+    expect(find.text('Tarih seç'), findsOneWidget);
   });
 
   group('Bildirimler', () {

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/config.dart';
 import '../../core/hata.dart';
 import '../../core/theme.dart';
+import '../../shared/masaustu.dart';
 import '../oturum/oturum.dart';
 
 /// Giriş ekranı. Kayıt ekranı yoktur; hesapları firma yöneticisi açar.
@@ -47,8 +48,7 @@ class _GirisEkraniState extends ConsumerState<GirisEkrani> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
+    final form = SafeArea(
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
@@ -61,19 +61,12 @@ class _GirisEkraniState extends ConsumerState<GirisEkrani> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       // Sütun içeriği genişliğe yaydığı için logo ortalanarak sabit boyutta tutulur
-                      Center(
-                        child: Container(
-                          width: 72,
-                          height: 72,
-                          decoration: BoxDecoration(color: Renk.ana, borderRadius: BorderRadius.circular(20)),
-                          child: const Icon(Icons.storefront, color: Colors.white, size: 38),
-                        ),
-                      ),
+                      Center(child: Image.asset('assets/gorseller/logo.png', width: 80, height: 80)),
                       const SizedBox(height: 12),
-                      Text('Stok ve Cari Takip',
+                      Text(Config.uygulamaAdi,
                           textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
-                      const Text('Gıda işletmeleri için',
+                      Text('Stok ve Veresiye Defteri',
                           textAlign: TextAlign.center, style: TextStyle(color: Renk.soluk)),
                       const SizedBox(height: 32),
                       if (!Config.supabaseHazir)
@@ -112,7 +105,7 @@ class _GirisEkraniState extends ConsumerState<GirisEkrani> {
                             : const Text('Giriş Yap'),
                       ),
                       const SizedBox(height: 12),
-                      const Text(
+                      Text(
                         'Hesabınız yoksa veya şifrenizi unuttuysanız işletme yöneticinize başvurun.',
                         textAlign: TextAlign.center,
                         style: TextStyle(color: Renk.soluk, fontSize: 12),
@@ -124,7 +117,48 @@ class _GirisEkraniState extends ConsumerState<GirisEkrani> {
             ),
           ),
         ),
+    );
+    return Scaffold(
+      backgroundColor: masaustu(context) ? Renk.yuzey : null,
+      body: masaustu(context)
+          ? Row(children: [
+              const Expanded(child: _TanitimPaneli()),
+              Expanded(child: form),
+            ])
+          : form,
+    );
+  }
+}
+
+/// Masaüstü giriş ekranının sol yarısı
+class _TanitimPaneli extends StatelessWidget {
+  const _TanitimPaneli();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget madde(IconData ikon, String metin) => Padding(
+          padding: const EdgeInsets.only(top: 16),
+          child: Row(children: [
+            Icon(ikon, color: Colors.white70, size: 22),
+            const SizedBox(width: 12),
+            Expanded(child: Text(metin, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600))),
+          ]),
+        );
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Renk.anaKoyu, Renk.anaZemin]),
       ),
+      padding: const EdgeInsets.all(48),
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text(
+          'İşletmenin stoğu ve veresiye defteri tek yerde',
+          style: TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w800, height: 1.2),
+        ),
+        const SizedBox(height: 16),
+        madde(Icons.inventory_2_outlined, 'Stok, parti ve son kullanma tarihi takibi'),
+        madde(Icons.people_outline, 'Müşteri ve tedarikçi hesapları'),
+        madde(Icons.bar_chart_outlined, 'Kâr, fire ve nakit akışı raporları'),
+      ]),
     );
   }
 }
@@ -139,7 +173,7 @@ class _Uyari extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(color: Renk.kirmiziAcik, borderRadius: BorderRadius.circular(12)),
-      child: Text(metin, style: const TextStyle(color: Renk.kirmizi)),
+      child: Text(metin, style: TextStyle(color: Renk.kirmizi)),
     );
   }
 }

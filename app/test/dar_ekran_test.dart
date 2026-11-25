@@ -38,7 +38,7 @@ void main() {
     expect(find.text('Stok değeri'), findsOneWidget);
   });
 
-  for (final rol in Rol.values) {
+  for (final rol in Rol.hazir) {
     testWidgets('Ana sayfa dar ekranda taşmaz: ${rol.etiket}', (tester) async {
       await uygulamayiAc(tester, rol: rol);
       kucukEkran(tester);

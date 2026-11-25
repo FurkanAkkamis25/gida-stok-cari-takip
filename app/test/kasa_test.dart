@@ -8,6 +8,10 @@ import 'yardimci.dart';
 void main() {
   group('Yardımcılar', () {
     test('WhatsApp numarası Türkiye biçimine çevrilir', () {
+      expect(aranacakNumara('0555 333 33 33'), '05553333333');
+      expect(aranacakNumara('+90 (555) 333 33 33'), '+905553333333');
+      expect(aranacakNumara('-'), isNull);
+      expect(aranacakNumara(null), isNull);
       expect(whatsappNumarasi('0555 333 33 33'), '905553333333');
       expect(whatsappNumarasi('555-333-3333'), '905553333333');
       expect(whatsappNumarasi('+90 (555) 333 33 33'), '905553333333');

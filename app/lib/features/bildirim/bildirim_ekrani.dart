@@ -76,7 +76,7 @@ class BildirimZili extends ConsumerWidget {
       icon: Badge(
         isLabelVisible: sayi > 0,
         label: Text('$sayi'),
-        backgroundColor: Renk.kirmizi,
+        backgroundColor: Renk.kirmiziZemin,
         child: const Icon(Icons.notifications_outlined),
       ),
     );

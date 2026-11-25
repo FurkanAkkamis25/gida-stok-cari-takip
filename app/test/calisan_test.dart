@@ -39,6 +39,28 @@ void main() {
       expect(find.text('Şifre sıfırla'), findsNWidgets(2));
     });
 
+    testWidgets('Çalışan onayla silinir; kendi hesabında silme yok', (tester) async {
+      final depo = SahteCalisanDeposu();
+      await uygulamayiAc(tester, rol: Rol.patron, calisanDeposu: depo);
+      await _calisanlariAc(tester);
+      expect(find.text('Çalışanı sil'), findsNWidgets(2)); // Ali ve Veli; kendisi için yok
+
+      await tester.tap(find.text('Çalışanı sil').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Ali Satış silinsin mi?'), findsOneWidget);
+      expect(find.textContaining('kayıtlarda kalır'), findsOneWidget);
+      await tester.tap(find.text('Vazgeç'));
+      await tester.pumpAndSettle();
+      expect(depo.silinenler, isEmpty);
+
+      await tester.tap(find.text('Çalışanı sil').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sil'));
+      await tester.pumpAndSettle();
+      expect(depo.silinenler, ['k2']);
+      expect(find.text('Ali Satış silindi'), findsOneWidget);
+    });
+
     testWidgets('Çalışan eklenir; eksik bilgi ve kısa şifre engellenir', (tester) async {
       final depo = SahteCalisanDeposu();
       await uygulamayiAc(tester, rol: Rol.patron, calisanDeposu: depo);

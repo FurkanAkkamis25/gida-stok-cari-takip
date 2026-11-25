@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../core/config.dart';
 import '../../core/format.dart';
 import '../../core/hata.dart';
 import '../../core/theme.dart';
@@ -89,7 +90,7 @@ class _IrsaliyeEkraniState extends ConsumerState<IrsaliyeEkrani> {
       final urunler = await ref.read(urunListesiProvider.future);
       final barkodlar = await ref.read(barkodHaritasiProvider.future);
       final depo = ref.read(irsaliyeDeposuProvider);
-      final urunBul = {for (final u in urunler) u.id: u};
+      final urunBul = {for (final u in urunler) if (u.stokTutulur) u.id: u};
 
       final sonuc = await Future.wait(okunan.map((r) async {
         // 1) Barkod varsa kesin eşleşme
@@ -163,7 +164,7 @@ class _IrsaliyeEkraniState extends ConsumerState<IrsaliyeEkrani> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(_satirlar == null ? 'İrsaliye Okut' : 'İrsaliye Kontrolü')),
+      appBar: AppBar(title: Text(_satirlar != null ? 'İrsaliye Kontrolü' : (Config.telefonOzellikleri ? 'İrsaliye Okut' : 'İrsaliye Metni'))),
       body: _durum != null
           ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
               const CircularProgressIndicator(),
@@ -193,8 +194,26 @@ class _IrsaliyeEkraniState extends ConsumerState<IrsaliyeEkrani> {
       );
 
   Widget _kaynakSecimi() {
+    // Tarayıcıda fotoğraf yok: metin yapıştırma tek ve ana yol olur
+    if (!Config.telefonOzellikleri) {
+      return ListView(padding: const EdgeInsets.all(16), children: [
+        Text(
+          'E-irsaliyenin metnini kopyalayıp yapıştırın; ürünler, miktarlar, fiyatlar ve son kullanma tarihleri otomatik okunur. '
+          'Okunanları kaydetmeden önce kontrol edebilirsiniz.',
+          style: TextStyle(color: Renk.soluk),
+        ),
+        const SizedBox(height: 16),
+        _tedarikciKarti(),
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          icon: const Icon(Icons.content_paste),
+          label: const Text('İrsaliye metnini yapıştır'),
+          onPressed: _metindan,
+        ),
+      ]);
+    }
     return ListView(padding: const EdgeInsets.all(16), children: [
-      const Text(
+      Text(
         'İrsaliyenin fotoğrafını çekin; ürünler, miktarlar, fiyatlar ve son kullanma tarihleri otomatik okunur. '
         'Okunanları kaydetmeden önce kontrol edebilirsiniz.',
         style: TextStyle(color: Renk.soluk),
@@ -202,28 +221,18 @@ class _IrsaliyeEkraniState extends ConsumerState<IrsaliyeEkrani> {
       const SizedBox(height: 16),
       _tedarikciKarti(),
       const SizedBox(height: 16),
-      if (ocrDestekleniyor) ...[
-        FilledButton.icon(
-          icon: const Icon(Icons.photo_camera_outlined),
-          label: const Text('Fotoğraf Çek'),
-          onPressed: () => _fotograftan(ImageSource.camera),
-        ),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-          icon: const Icon(Icons.photo_library_outlined),
-          label: const Text('Galeriden Seç'),
-          onPressed: () => _fotograftan(ImageSource.gallery),
-        ),
-      ] else
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: Renk.sariAcik, borderRadius: BorderRadius.circular(12)),
-          child: const Text(
-            'Fotoğraftan okuma telefonda çalışır. Tarayıcıda irsaliye metnini yapıştırarak deneyebilirsiniz.',
-            style: TextStyle(color: Renk.sari),
-          ),
-        ),
+      FilledButton.icon(
+        icon: const Icon(Icons.photo_camera_outlined),
+        label: const Text('Fotoğraf Çek'),
+        onPressed: () => _fotograftan(ImageSource.camera),
+      ),
+      const SizedBox(height: 8),
+      OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+        icon: const Icon(Icons.photo_library_outlined),
+        label: const Text('Galeriden Seç'),
+        onPressed: () => _fotograftan(ImageSource.gallery),
+      ),
       const SizedBox(height: 8),
       TextButton.icon(
         icon: const Icon(Icons.content_paste),
@@ -243,7 +252,7 @@ class _IrsaliyeEkraniState extends ConsumerState<IrsaliyeEkrani> {
       Text(
         'Okunan ${satirlar.length} satırdan $otomatik tanesi otomatik eşleşti.'
         '${eksik > 0 ? ' Sarı satırlar için ürün seçin.' : ''}',
-        style: const TextStyle(color: Renk.soluk),
+        style: TextStyle(color: Renk.soluk),
       ),
       const SizedBox(height: 8),
       for (final s in satirlar) _SatirKarti(satir: s, onUrunSec: () => _urunDegistir(s), onDahil: (v) => setState(() => s.dahil = v)),
@@ -302,7 +311,7 @@ class _SatirKarti extends StatelessWidget {
               ),
               Checkbox(value: satir.dahil, onChanged: (v) => onDahil(v ?? true)),
             ]),
-            Text('“${r.urunAdi}”', style: const TextStyle(color: Renk.soluk, fontSize: 12)),
+            Text('“${r.urunAdi}”', style: TextStyle(color: Renk.soluk, fontSize: 12)),
             Text(
               [
                 '${miktar(r.miktar)} $birim',

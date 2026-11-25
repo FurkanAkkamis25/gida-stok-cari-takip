@@ -28,9 +28,11 @@ class SktRiski {
     required this.gunlukHiz,
     required this.tahminiFire,
     required this.seviye,
+    this.lotId,
     this.tahminiTukenmeGun,
   });
 
+  final String? lotId;
   final String urunId;
   final String urunAd;
   final String lotNo;
@@ -45,6 +47,7 @@ class SktRiski {
   final RiskSeviyesi seviye;
 
   factory SktRiski.json(Map<String, dynamic> j) => SktRiski(
+        lotId: j['lot_id'] as String?,
         urunId: j['urun_id'] as String,
         urunAd: j['urun_ad'] as String,
         lotNo: j['lot_no'] as String,

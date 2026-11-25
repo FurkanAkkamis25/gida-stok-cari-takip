@@ -2,8 +2,29 @@ import 'dart:async';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'format.dart';
+
+/// İnternet yok ya da sunucuya ulaşılamıyor
+bool baglantiHatasi(Object hata) {
+  // dart:io web'de kullanılamadığı için bağlantı hataları adından tanınır
+  final ad = hata.runtimeType.toString();
+  return hata is TimeoutException ||
+      hata is AuthRetryableFetchException ||
+      ad.contains('SocketException') ||
+      ad.contains('ClientException');
+}
+
+/// Sunucu sayıları "5.000" (beş) veya "12.0" diye yazar; Türkçe okunuşa çevrilir: "5", "12", "2,5".
+/// Tarih gibi birden çok noktalı metinlere dokunulmaz.
+String sayilariDuzelt(String mesaj) => mesaj.replaceAllMapped(
+      RegExp(r'(?<![\d.,])-?\d+\.\d+(?!\.?\d)'),
+      (m) => miktar(double.parse(m[0]!)),
+    );
+
 /// Teknik hataları kullanıcının anlayacağı Türkçe mesaja çevirir.
 String hataMesaji(Object hata) {
+  // AuthRetryableFetchException aynı zamanda AuthException olduğu için önce bakılır
+  if (baglantiHatasi(hata)) return 'İnternet bağlantınızı kontrol edin.';
   if (hata is AuthException) {
     return switch (hata.code) {
       'invalid_credentials' => 'E-posta veya şifre hatalı.',
@@ -27,17 +48,9 @@ String hataMesaji(Object hata) {
       '23503' => 'Bu kayda bağlı işlemler olduğu için silinemez. Arşivleyebilirsiniz.',
       '42501' => 'Bu işlem için yetkiniz yok.',
       // Veritabanı fonksiyonlarının kendi Türkçe mesajları (raise exception)
-      'P0001' => hata.message,
+      'P0001' => sayilariDuzelt(hata.message),
       _ => 'İşlem tamamlanamadı. Lütfen tekrar deneyin.',
     };
-  }
-  // dart:io web'de kullanılamadığı için bağlantı hataları adından tanınır
-  final ad = hata.runtimeType.toString();
-  if (hata is TimeoutException ||
-      hata is AuthRetryableFetchException ||
-      ad.contains('SocketException') ||
-      ad.contains('ClientException')) {
-    return 'İnternet bağlantınızı kontrol edin.';
   }
   return 'Beklenmeyen bir hata oluştu.';
 }

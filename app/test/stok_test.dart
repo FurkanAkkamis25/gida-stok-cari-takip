@@ -59,12 +59,12 @@ void main() {
       await tester.pumpAndSettle();
       // Seçili eski partide yalnızca 8 adet var
       expect(find.text('Bu partide 8 ad var'), findsOneWidget);
-      expect(stok.fireler, isEmpty);
+      expect(stok.fireGirisleri, isEmpty);
 
       await tester.enterText(find.widgetWithText(TextField, 'Miktar (ad)'), '8');
       await tester.tap(find.text('Fireyi Kaydet'));
       await tester.pumpAndSettle();
-      expect(stok.fireler.single, {'urun': 'u1', 'miktar': 8.0, 'neden': FireNeden.sktGecti, 'lot': 'l1'});
+      expect(stok.fireGirisleri.single, {'urun': 'u1', 'miktar': 8.0, 'neden': FireNeden.sktGecti, 'lot': 'l1'});
     });
   });
 

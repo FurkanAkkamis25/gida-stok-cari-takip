@@ -1,4 +1,5 @@
 import '../cari/cari.dart';
+import '../../core/format.dart';
 import '../urun/urun.dart';
 
 /// Ekrandan girilebilen işlem türleri. (İadeler 8. haftada eklenecek.)
@@ -20,6 +21,21 @@ enum OdemeYontemi {
 
   const OdemeYontemi(this.etiket);
   final String etiket;
+}
+
+/// Satışta stoğu aşan ürünler: "Süt: stokta 5 ad var, sepette 12 ad". Aynı ürünün kalemleri toplanır.
+/// Yalnızca uyarıdır; stoksuz satışa izin verilip verilmediğine sunucu karar verir.
+List<String> stokUyarilari(List<SepetKalemi> sepet) {
+  final toplam = <Urun, double>{};
+  for (final k in sepet) {
+    final u = toplam.keys.where((u) => u.id == k.urun.id).firstOrNull ?? k.urun;
+    toplam[u] = (toplam[u] ?? 0) + k.miktar;
+  }
+  return [
+    for (final MapEntry(key: u, value: m) in toplam.entries)
+      if (u.stokTutulur && m > u.stok + .0005)
+        '${u.ad}: stokta ${miktar(u.stok)} ${u.birim.kisa} var, sepette ${miktar(m)} ${u.birim.kisa}',
+  ];
 }
 
 class SepetKalemi {
@@ -96,9 +112,11 @@ Map<String, dynamic> islemJson({
   required DateTime? vade,
   required double iskontoTutar,
   required String? aciklama,
+  String? istekId,
 }) =>
     {
       'tip': tip.name,
+      'istek_id': ?istekId,
       'cari_id': ?cariId,
       'kalemler': [for (final k in sepet) k.json(tip)],
       if (sepet.isEmpty) 'tutar': urunsuzTutar,

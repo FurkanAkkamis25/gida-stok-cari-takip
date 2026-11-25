@@ -1,30 +1,49 @@
 import 'package:flutter/material.dart';
 
-/// Uygulama renkleri.
+import '../shared/masaustu.dart';
+
+/// Uygulama renkleri. [koyu] görünüme göre değişir; görünüm değişince ekranın
+/// yeniden çizilmesini StokCariApp sağlar.
 abstract final class Renk {
-  static const ana = Color(0xFF0E6B52);
+  static bool koyu = false;
+
+  static Color _sec(int acik, int koyuRenk) => Color(koyu ? koyuRenk : acik);
+
+  /// Yazı ve simgelerde vurgu rengi
+  static Color get ana => _sec(0xFF0E6B52, 0xFF3CCB9F);
+
+  /// Üzerine beyaz yazılan dolgular; iki görünümde de koyudur
+  static const anaZemin = Color(0xFF0E6B52);
+  static const kirmiziZemin = Color(0xFFC4321F);
   static const anaKoyu = Color(0xFF0A3D30);
-  static const anaAcik = Color(0xFFE1F1EB);
-  static const kirmizi = Color(0xFFC4321F);
-  static const kirmiziAcik = Color(0xFFFCEBE7);
-  static const sari = Color(0xFF9A5B00);
-  static const sariAcik = Color(0xFFFDF3DC);
-  static const mavi = Color(0xFF2563A8);
-  static const maviAcik = Color(0xFFE5EFFA);
-  static const mor = Color(0xFF6B4BB5);
-  static const morAcik = Color(0xFFEEE9F9);
-  static const zemin = Color(0xFFF4F5F1);
-  static const cizgi = Color(0xFFE4E6E0);
-  static const soluk = Color(0xFF6B726C);
-  static const yazi = Color(0xFF1B211D);
+
+  static Color get anaAcik => _sec(0xFFE1F1EB, 0xFF143A2F);
+  static Color get kirmizi => _sec(0xFFC4321F, 0xFFF58E7F);
+  static Color get kirmiziAcik => _sec(0xFFFCEBE7, 0xFF401E19);
+  static Color get sari => _sec(0xFF9A5B00, 0xFFE8B75F);
+  static Color get sariAcik => _sec(0xFFFDF3DC, 0xFF382C14);
+  static Color get mavi => _sec(0xFF2563A8, 0xFF86B7F2);
+  static Color get maviAcik => _sec(0xFFE5EFFA, 0xFF182C43);
+  static Color get mor => _sec(0xFF6B4BB5, 0xFFB9A4F3);
+  static Color get morAcik => _sec(0xFFEEE9F9, 0xFF2A2245);
+  static Color get zemin => _sec(0xFFF4F5F1, 0xFF0F1512);
+
+  /// Kart, alan, menü zemini
+  static Color get yuzey => _sec(0xFFFFFFFF, 0xFF1A231F);
+  static Color get tabloBasligi => _sec(0xFFFAFBF8, 0xFF212C27);
+  static Color get cizgi => _sec(0xFFE4E6E0, 0xFF303B35);
+  static Color get soluk => _sec(0xFF6B726C, 0xFF9DA9A2);
+  static Color get yazi => _sec(0xFF1B211D, 0xFFE8EDEA);
 }
 
 ThemeData uygulamaTemasi() {
   final renkler = ColorScheme.fromSeed(
-    seedColor: Renk.ana,
+    seedColor: Renk.anaZemin,
+    brightness: Renk.koyu ? Brightness.dark : Brightness.light,
     primary: Renk.ana,
+    onPrimary: Renk.koyu ? const Color(0xFF06281D) : Colors.white,
     error: Renk.kirmizi,
-    surface: Colors.white,
+    surface: Renk.yuzey,
     onSurface: Renk.yazi,
     outline: Renk.cizgi,
   );
@@ -36,7 +55,10 @@ ThemeData uygulamaTemasi() {
     fontFamily: 'Manrope',
     scaffoldBackgroundColor: Renk.zemin,
     dividerColor: Renk.cizgi,
-    appBarTheme: const AppBarTheme(
+    pageTransitionsTheme: PageTransitionsTheme(
+      builders: {for (final p in TargetPlatform.values) p: const UyarlanirGecis()},
+    ),
+    appBarTheme: AppBarTheme(
       backgroundColor: Renk.zemin,
       surfaceTintColor: Colors.transparent,
       centerTitle: false,
@@ -46,7 +68,7 @@ ThemeData uygulamaTemasi() {
     cardTheme: CardThemeData(
       elevation: 0,
       margin: EdgeInsets.zero,
-      color: Colors.white,
+      color: Renk.yuzey,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
     ),
@@ -58,48 +80,48 @@ ThemeData uygulamaTemasi() {
       style: OutlinedButton.styleFrom(
         textStyle: dugmeYazisi,
         shape: yuvarlak14,
-        side: const BorderSide(color: Renk.cizgi),
-        backgroundColor: Colors.white,
+        side: BorderSide(color: Renk.cizgi),
+        backgroundColor: Renk.yuzey,
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(textStyle: const TextStyle(fontFamily: 'Manrope', fontWeight: FontWeight.w700), shape: yuvarlak14),
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
-      backgroundColor: Renk.ana,
+      backgroundColor: Renk.anaZemin,
       foregroundColor: Colors.white,
       elevation: 2,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: Colors.white,
+      fillColor: Renk.yuzey,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Renk.cizgi)),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Renk.cizgi)),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Renk.ana, width: 1.6)),
-      disabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Renk.cizgi)),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: Renk.cizgi)),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: Renk.cizgi)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: Renk.ana, width: 1.6)),
+      disabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: Renk.cizgi)),
     ),
     chipTheme: ChipThemeData(
-      backgroundColor: Colors.white,
-      selectedColor: Renk.ana,
+      backgroundColor: Renk.yuzey,
+      selectedColor: Renk.anaZemin,
       checkmarkColor: Colors.white,
-      side: const BorderSide(color: Renk.cizgi),
+      side: BorderSide(color: Renk.cizgi),
       shape: const StadiumBorder(),
-      labelStyle: const TextStyle(fontFamily: 'Manrope', fontWeight: FontWeight.w600, fontSize: 13, color: Renk.yazi),
+      labelStyle: TextStyle(fontFamily: 'Manrope', fontWeight: FontWeight.w600, fontSize: 13, color: Renk.yazi),
       secondaryLabelStyle: const TextStyle(fontFamily: 'Manrope', fontWeight: FontWeight.w700, fontSize: 13, color: Colors.white),
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: ButtonStyle(
         shape: WidgetStatePropertyAll(yuvarlak14),
-        side: const WidgetStatePropertyAll(BorderSide(color: Renk.cizgi)),
-        backgroundColor: WidgetStateProperty.resolveWith((d) => d.contains(WidgetState.selected) ? Renk.ana : Colors.white),
+        side: WidgetStatePropertyAll(BorderSide(color: Renk.cizgi)),
+        backgroundColor: WidgetStateProperty.resolveWith((d) => d.contains(WidgetState.selected) ? Renk.anaZemin : Renk.yuzey),
         foregroundColor: WidgetStateProperty.resolveWith((d) => d.contains(WidgetState.selected) ? Colors.white : Renk.yazi),
         textStyle: const WidgetStatePropertyAll(TextStyle(fontFamily: 'Manrope', fontWeight: FontWeight.w700, fontSize: 13)),
       ),
     ),
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: Colors.white,
+      backgroundColor: Renk.yuzey,
       surfaceTintColor: Colors.transparent,
       indicatorColor: Renk.anaAcik,
       elevation: 0,
@@ -116,18 +138,18 @@ ThemeData uygulamaTemasi() {
         (d) => IconThemeData(color: d.contains(WidgetState.selected) ? Renk.ana : Renk.soluk),
       ),
     ),
-    bottomSheetTheme: const BottomSheetThemeData(
-      backgroundColor: Colors.white,
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: Renk.yuzey,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: Colors.white,
+      backgroundColor: Renk.yuzey,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
     ),
     popupMenuTheme: PopupMenuThemeData(
-      color: Colors.white,
+      color: Renk.yuzey,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
     ),

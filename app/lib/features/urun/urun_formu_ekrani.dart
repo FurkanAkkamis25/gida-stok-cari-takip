@@ -1,21 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../core/format.dart';
 import '../../core/hata.dart';
 import '../../core/theme.dart';
 import '../../shared/async_gorunum.dart';
+import '../../shared/geri_al.dart';
+import '../../shared/geri_don.dart';
 import '../../shared/yenile.dart';
 import '../islem/islem_deposu.dart';
 import '../oturum/oturum.dart';
 import '../oturum/profil.dart';
 import '../stok/stok.dart';
 import '../stok/stok_deposu.dart';
+import '../uretim/uretim.dart';
+import 'kdv_secimi.dart';
 import 'urun.dart';
 import 'urun_deposu.dart';
 
-const _kdvOranlari = [0.0, 1.0, 10.0, 20.0];
 
 /// Ürün kartı: yeni ürün ekleme ve düzenleme.
 /// Yeni ürünü her rol ekleyebilir; mevcut ürünü yalnızca yönetici değiştirebilir.
@@ -44,6 +46,11 @@ class _UrunFormuEkraniState extends ConsumerState<UrunFormuEkrani> {
   bool _sktTakibi = true;
   bool _sikKullanilan = false;
   double _stok = 0;
+
+  /// Kartın açıldığı hali; güncelleme ve silme geri alınırken kullanılır
+  Urun? _eski;
+  List<UrunBarkod> _eskiBarkodlar = const [];
+  UrunTur _tur = UrunTur.alsat;
   bool _aktif = true;
   List<UrunBarkod> _barkodlar = [];
   final List<String> _silinenBarkodlar = [];
@@ -63,6 +70,8 @@ class _UrunFormuEkraniState extends ConsumerState<UrunFormuEkrani> {
   Future<void> _yukle() async {
     final depo = ref.read(urunDeposuProvider);
     final (u, barkodlar) = await (depo.urun(widget.urunId!), depo.barkodlar(widget.urunId!)).wait;
+    _eski = u;
+    _eskiBarkodlar = barkodlar;
     _ad.text = u.ad;
     _alis.text = sayiYaz(u.alisFiyati);
     _satis.text = sayiYaz(u.satisFiyati);
@@ -74,6 +83,7 @@ class _UrunFormuEkraniState extends ConsumerState<UrunFormuEkrani> {
     _sikKullanilan = u.sikKullanilan;
     _stok = u.stok;
     _aktif = u.aktif;
+    _tur = u.tur;
     _barkodlar = barkodlar;
   }
 
@@ -86,10 +96,12 @@ class _UrunFormuEkraniState extends ConsumerState<UrunFormuEkrani> {
   }
 
   Future<void> _kaydet(Profil profil) async {
-    if (!_form.currentState!.validate()) return;
+    if (!_form.currentState!.validate()) return bildir(context, 'Eksik veya hatalı alanları düzeltin', hata: true);
     setState(() => _kaydediliyor = true);
     try {
-      await ref.read(urunDeposuProvider).kaydet(
+      final eski = _eski;
+      final eskiBarkodlar = _eskiBarkodlar;
+      final id = await ref.read(urunDeposuProvider).kaydet(
             firmaId: profil.firmaId,
             urun: Urun(
               id: widget.urunId,
@@ -101,16 +113,38 @@ class _UrunFormuEkraniState extends ConsumerState<UrunFormuEkrani> {
               alisFiyati: profil.rol.alisFiyatiGorur ? (sayiOku(_alis.text) ?? 0) : null,
               satisFiyati: profil.rol.satisFiyatiGorur ? (sayiOku(_satis.text) ?? 0) : null,
               kritikStok: sayiOku(_kritik.text) ?? 0,
-              sktTakibi: _sktTakibi,
+              sktTakibi: _sktTakibi && _tur != UrunTur.uretim,
               sikKullanilan: _sikKullanilan,
+              tur: _tur,
+              turYaz: _turGorunur,
             ),
             barkodlar: _barkodlar,
             silinenBarkodlar: _silinenBarkodlar,
           );
       _listeleriYenile();
       if (!mounted) return;
-      bildir(context, _yeni ? 'Ürün eklendi' : 'Ürün güncellendi');
-      context.pop();
+      if (eski == null) {
+        bildir(context, 'Ürün eklendi');
+      } else {
+        bildirGeriAl(context, 'Ürün güncellendi', (kap) async {
+          final depo = kap.read(urunDeposuProvider);
+          final simdiki = await depo.barkodlar(id);
+          await depo.kaydet(
+            firmaId: profil.firmaId,
+            urun: eski,
+            // Silinen barkodlar yeniden eklenir, yeni eklenenler kalkar
+            barkodlar: [
+              for (final b in eskiBarkodlar)
+                if (!simdiki.any((s) => s.id == b.id)) UrunBarkod(barkod: b.barkod, carpan: b.carpan, aciklama: b.aciklama),
+            ],
+            silinenBarkodlar: [
+              for (final s in simdiki)
+                if (!eskiBarkodlar.any((b) => b.id == s.id)) s.id!,
+            ],
+          );
+        });
+      }
+      context.geriDon(yedek: '/urunler');
     } catch (e) {
       if (mounted) bildir(context, hataMesaji(e), hata: true);
     } finally {
@@ -158,8 +192,10 @@ class _UrunFormuEkraniState extends ConsumerState<UrunFormuEkrani> {
       await ref.read(urunDeposuProvider).aktifligiDegistir(widget.urunId!, aktif: !arsivle);
       _listeleriYenile();
       if (!mounted) return;
-      bildir(context, arsivle ? 'Ürün arşivlendi' : 'Ürün arşivden çıkarıldı');
-      context.pop();
+      final id = widget.urunId!;
+      bildirGeriAl(context, arsivle ? 'Ürün arşivlendi' : 'Ürün arşivden çıkarıldı',
+          (kap) => kap.read(urunDeposuProvider).aktifligiDegistir(id, aktif: arsivle));
+      context.geriDon(yedek: '/urunler');
     } catch (e) {
       if (mounted) bildir(context, hataMesaji(e), hata: true);
     }
@@ -168,7 +204,7 @@ class _UrunFormuEkraniState extends ConsumerState<UrunFormuEkrani> {
   Future<void> _sil() async {
     if (!await _onayla(
       'Ürün kalıcı olarak silinsin mi?',
-      'Bu işlem geri alınamaz. İşlem geçmişi olan ürünler silinemez, onları arşivleyebilirsiniz.',
+      'İşlem geçmişi olan ürünler silinemez, onları arşivleyebilirsiniz.',
       'Sil',
       tehlikeli: true,
     )) {
@@ -178,8 +214,17 @@ class _UrunFormuEkraniState extends ConsumerState<UrunFormuEkrani> {
       await ref.read(urunDeposuProvider).sil(widget.urunId!);
       _listeleriYenile();
       if (!mounted) return;
-      bildir(context, 'Ürün silindi');
-      context.pop();
+      final eski = _eski!;
+      final barkodlar = [for (final b in _eskiBarkodlar) UrunBarkod(barkod: b.barkod, carpan: b.carpan, aciklama: b.aciklama)];
+      final firmaId = ref.read(profilProvider).value!.firmaId;
+      bildirGeriAl(
+        context,
+        'Ürün silindi',
+        (kap) => kap
+            .read(urunDeposuProvider)
+            .kaydet(firmaId: firmaId, urun: eski.kopya(), barkodlar: barkodlar, silinenBarkodlar: const []),
+      );
+      context.geriDon(yedek: '/urunler');
     } catch (e) {
       if (mounted) bildir(context, hataMesaji(e), hata: true);
     }
@@ -200,6 +245,20 @@ class _UrunFormuEkraniState extends ConsumerState<UrunFormuEkrani> {
         _barkodlar = _barkodlar.where((x) => x != b).toList();
       });
 
+  bool get _degisti {
+    final e = _eski ?? const Urun(ad: '');
+    return _ad.text.trim() != e.ad ||
+        _kategoriId != e.kategoriId ||
+        _birim != e.birim ||
+        _kdv != e.kdvOrani ||
+        (sayiOku(_alis.text) ?? 0) != (e.alisFiyati ?? 0) ||
+        (sayiOku(_satis.text) ?? 0) != (e.satisFiyati ?? 0) ||
+        (sayiOku(_kritik.text) ?? 0) != e.kritikStok ||
+        _tur != e.tur ||
+        _silinenBarkodlar.isNotEmpty ||
+        _barkodlar.any((b) => b.id == null && b.barkod != widget.barkod);
+  }
+
   Future<void> _kategoriEkle(Profil profil) async {
     final ad = await showDialog<String>(context: context, builder: (_) => const _MetinPenceresi(baslik: 'Yeni kategori'));
     if (ad == null || ad.trim().isEmpty) return;
@@ -212,13 +271,20 @@ class _UrunFormuEkraniState extends ConsumerState<UrunFormuEkrani> {
     }
   }
 
+  /// Üretim yapmayan işletmede tür hiç sorulmaz
+  bool get _turGorunur => (ref.read(uretimYaparProvider).value ?? false) || _tur != UrunTur.alsat;
+
   @override
   Widget build(BuildContext context) {
+    ref.watch(uretimYaparProvider);
+    final stokTutulur = _tur != UrunTur.uretim;
     final profil = ref.watch(profilProvider).value!;
-    final duzenlenebilir = _yeni || profil.rol == Rol.patron;
+    final duzenlenebilir = _yeni || profil.rol.yapar(Yetki.urun);
     final lotlar = _yeni ? const <Lot>[] : (ref.watch(acikLotlarProvider).value?[widget.urunId] ?? const <Lot>[]);
 
-    return Scaffold(
+    return CikisOnayi(
+      degisti: () => _degisti,
+      child: Scaffold(
       appBar: AppBar(title: Text(_yeni ? 'Yeni Ürün' : 'Ürün Kartı')),
       body: FutureBuilder(
         future: _yukleme,
@@ -230,11 +296,13 @@ class _UrunFormuEkraniState extends ConsumerState<UrunFormuEkrani> {
           return Form(
             key: _form,
             child: ListView(
+              // Kaydırılınca ekrandan çıkan alanlar da denetlensin (listeden düşen alan atlanırdı)
+              cacheExtent: 10000,
               padding: const EdgeInsets.all(16),
               children: [
                 if (!_aktif) const _Bilgi('Bu ürün arşivde. Listelerde ve satışta görünmez.'),
-                if (!duzenlenebilir) const _Bilgi('Ürün kartını yalnızca yönetici değiştirebilir.'),
-                if (!_yeni) _Bilgi('Mevcut stok: ${miktar(_stok)} ${_birim.kisa} · Stok, alış ve satış işlemleriyle değişir.'),
+                if (!duzenlenebilir) const _Bilgi('Ürün kartını değiştirme yetkiniz yok.'),
+                if (!_yeni && stokTutulur) _Bilgi('Mevcut stok: ${miktar(_stok)} ${_birim.kisa} · Stok, alış ve satış işlemleriyle değişir.'),
                 if (lotlar.isNotEmpty) ...[
                   const Text('Partiler (önce çıkacak olan üstte)', style: TextStyle(fontWeight: FontWeight.w600)),
                   for (final l in lotlar)
@@ -267,6 +335,26 @@ class _UrunFormuEkraniState extends ConsumerState<UrunFormuEkrani> {
                   onSecim: (id) => setState(() => _kategoriId = id),
                   onYeni: () => _kategoriEkle(profil),
                 ),
+                if (_turGorunur) ...[
+                  const _Baslik('Bu ürünü ne yapıyorsunuz?'),
+                  Wrap(spacing: 8, children: [
+                    for (final t in UrunTur.values)
+                      ChoiceChip(
+                        label: Text(t.etiket),
+                        selected: _tur == t,
+                        onSelected: duzenlenebilir ? (_) => setState(() => _tur = t) : null,
+                      ),
+                  ]),
+                  const SizedBox(height: 4),
+                  Text(
+                    switch (_tur) {
+                      UrunTur.alsat => 'Aldığınız gibi satarsınız. Stoğu tutulur.',
+                      UrunTur.malzeme => 'Üretimde kullanırsınız. Stoğu tutulur, satış ekranında görünmez.',
+                      UrunTur.uretim => 'Malzemelerle yapıp satarsınız. Stoğu tutulmaz.',
+                    },
+                    style: TextStyle(color: Renk.soluk, fontSize: 12),
+                  ),
+                ],
                 const _Baslik('Birim'),
                 SegmentedButton<Birim>(
                   segments: [for (final b in Birim.values) ButtonSegment(value: b, label: Text(b.etiket))],
@@ -274,29 +362,22 @@ class _UrunFormuEkraniState extends ConsumerState<UrunFormuEkrani> {
                   onSelectionChanged: duzenlenebilir ? (s) => setState(() => _birim = s.first) : null,
                 ),
                 const _Baslik('KDV oranı'),
-                Wrap(spacing: 8, children: [
-                  for (final oran in _kdvOranlari)
-                    ChoiceChip(
-                      label: Text('%${sayiYaz(oran)}'),
-                      selected: _kdv == oran,
-                      onSelected: duzenlenebilir ? (_) => setState(() => _kdv = oran) : null,
-                    ),
-                ]),
+                KdvSecimi(oran: _kdv, onSecim: duzenlenebilir ? (o) => setState(() => _kdv = o) : null),
                 const SizedBox(height: 16),
                 Row(children: [
-                  if (profil.rol.alisFiyatiGorur)
+                  if (profil.rol.alisFiyatiGorur && stokTutulur)
                     Expanded(child: _SayiAlani(_alis, 'Alış fiyatı (₺)', etkin: duzenlenebilir)),
-                  if (profil.rol.alisFiyatiGorur && profil.rol.satisFiyatiGorur) const SizedBox(width: 12),
-                  if (profil.rol.satisFiyatiGorur)
+                  if (profil.rol.alisFiyatiGorur && profil.rol.satisFiyatiGorur && _tur == UrunTur.alsat) const SizedBox(width: 12),
+                  if (profil.rol.satisFiyatiGorur && _tur != UrunTur.malzeme)
                     Expanded(child: _SayiAlani(_satis, 'Satış fiyatı (₺)', etkin: duzenlenebilir)),
                 ]),
                 if (profil.rol.satisFiyatiGorur) const SizedBox(height: 4),
-                const Text('Fiyatlar KDV dahil girilir.', style: TextStyle(color: Renk.soluk, fontSize: 12)),
+                Text('Fiyatlar KDV dahil girilir.', style: TextStyle(color: Renk.soluk, fontSize: 12)),
                 const SizedBox(height: 12),
-                _SayiAlani(_kritik, 'Kritik stok seviyesi (${_birim.kisa})', etkin: duzenlenebilir,
+                if (stokTutulur) _SayiAlani(_kritik, 'Kritik stok seviyesi (${_birim.kisa})', etkin: duzenlenebilir,
                     yardim: 'Stok bu miktara inince uyarı verilir'),
                 const SizedBox(height: 4),
-                SwitchListTile(
+                if (stokTutulur) SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Son kullanma tarihi takibi'),
                   subtitle: const Text('Alışta SKT ve parti sorulur, satışta önce SKT\'si yakın olan çıkar'),
@@ -312,7 +393,7 @@ class _UrunFormuEkraniState extends ConsumerState<UrunFormuEkrani> {
                 ),
                 const _Baslik('Barkodlar'),
                 if (_barkodlar.isEmpty)
-                  const Text('Barkod eklenmemiş. Barkodsuz ürünler isimle aranarak satılabilir.',
+                  Text('Barkod eklenmemiş. Barkodsuz ürünler isimle aranarak satılabilir.',
                       style: TextStyle(color: Renk.soluk)),
                 for (final b in _barkodlar)
                   ListTile(
@@ -340,7 +421,7 @@ class _UrunFormuEkraniState extends ConsumerState<UrunFormuEkrani> {
                         ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
                         : const Text('Kaydet'),
                   ),
-                if (!_yeni && profil.rol == Rol.patron) ...[
+                if (!_yeni && profil.rol.yapar(Yetki.urun)) ...[
                   const SizedBox(height: 8),
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
@@ -348,7 +429,7 @@ class _UrunFormuEkraniState extends ConsumerState<UrunFormuEkrani> {
                     label: Text(_aktif ? 'Arşivle' : 'Arşivden Çıkar'),
                     onPressed: _arsivDegistir,
                   ),
-                  TextButton.icon(
+                  if (profil.rol.yonetici) TextButton.icon(
                     style: TextButton.styleFrom(foregroundColor: Renk.kirmizi),
                     icon: const Icon(Icons.delete_outline),
                     label: const Text('Kalıcı Olarak Sil'),
@@ -359,6 +440,7 @@ class _UrunFormuEkraniState extends ConsumerState<UrunFormuEkrani> {
             ),
           );
         },
+      ),
       ),
     );
   }

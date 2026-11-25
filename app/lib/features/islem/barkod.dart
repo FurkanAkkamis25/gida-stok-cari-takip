@@ -26,3 +26,20 @@ BarkodSonucu? barkodCoz(String okunan, Map<String, (String, double)> harita) {
   }
   return null;
 }
+
+/// Eksik ya da hatalı okunmuş / yazılmış barkod için
+const barkodBulunamadi = 'Barkod bulunamadı. Tekrar okutun veya numarayı elle yazın.';
+
+/// Market barkodlarının (EAN-8, UPC, EAN-13) son hanesi kontrol rakamıdır; tutmuyorsa
+/// numara eksik veya hatalıdır. Diğer uzunluklar işletmenin kendi barkodu olabilir.
+bool barkodGecerli(String kod) {
+  final s = kod.trim();
+  if (s.isEmpty || s.runes.any((r) => r < 32)) return false;
+  if (!RegExp(r'^(\d{8}|\d{12}|\d{13})$').hasMatch(s)) return true;
+  var toplam = 0;
+  for (var i = 0; i < s.length - 1; i++) {
+    final agirlik = (s.length - 1 - i).isOdd ? 3 : 1;
+    toplam += int.parse(s[i]) * agirlik;
+  }
+  return (10 - toplam % 10) % 10 == int.parse(s[s.length - 1]);
+}

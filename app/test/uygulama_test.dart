@@ -35,7 +35,7 @@ void main() {
         expect(find.text(islem), findsOneWidget);
       }
       expect(find.text('Raporlar'), findsOneWidget);
-      expect(find.text('3 partinin SKT riski yüksek'), findsOneWidget);
+      expect(find.text('SKT 3'), findsOneWidget);
     });
 
     testWidgets('Satış elemanı alacak/borç ve Raporlar görmez', (tester) async {
@@ -55,7 +55,7 @@ void main() {
         expect(find.text(islem), findsOneWidget);
       }
       expect(find.text('Tedarikçiler'), findsOneWidget);
-      expect(find.text('4 ürün kritik seviyede'), findsOneWidget);
+      expect(find.text('Kritik 4'), findsOneWidget);
     });
   });
 
@@ -95,7 +95,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Kaydet'));
       await tester.pumpAndSettle();
-      expect(find.text('Ürün adı gerekli'), findsOneWidget);
+      expect(find.text('Ürün adı gerekli', skipOffstage: false), findsOneWidget);
     });
 
     testWidgets('Barkod eklenir; çarpan sıfır olamaz', (tester) async {
@@ -188,6 +188,8 @@ void main() {
       expect(sayiOku(' 40 ₺'), 40);
       expect(sayiOku(''), isNull);
       expect(sayiOku('abc'), isNull);
+      expect(sayiOku('0.250'), 0.25); // sıfırla başlayan binlik olamaz
+      expect(sayiOku('0,250'), 0.25);
     });
 
     test('Türkçe karakter duyarsız arama metni', () {

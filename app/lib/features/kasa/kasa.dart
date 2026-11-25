@@ -40,6 +40,7 @@ class CariHareketi {
     this.detay,
     this.iptal = false,
     this.islemId,
+    this.kasaId,
   });
 
   final DateTime tarih;
@@ -52,6 +53,57 @@ class CariHareketi {
 
   /// Satış / alış / iade satırıysa işlem detayını açmak için
   final String? islemId;
+
+  /// Tek başına girilmiş tahsilat / ödemeyse iptal edebilmek için
+  final String? kasaId;
+}
+
+/// Kasa defterindeki bir satır: tahsilat, ödeme veya gider
+class KasaKaydi {
+  const KasaKaydi({
+    required this.id,
+    required this.tarih,
+    required this.tur,
+    required this.tutar,
+    required this.yontem,
+    this.cariAd,
+    this.kategoriAd,
+    this.aciklama,
+    this.iptal = false,
+    this.islemli = false,
+  });
+
+  final String id;
+  final DateTime tarih;
+  final KasaTur tur;
+  final double tutar;
+  final KasaYontemi yontem;
+  final String? cariAd;
+  final String? kategoriAd;
+  final String? aciklama;
+  final bool iptal;
+
+  /// Bir satış / alışla birlikte kaydedildi; iptali o işlemden yapılır
+  final bool islemli;
+
+  /// Kasaya etkisi: tahsilat +, ödeme ve gider -
+  double get etki => tur == KasaTur.tahsilat ? tutar : -tutar;
+
+  /// Kimden / kime / ne için
+  String get kimNe => cariAd ?? kategoriAd ?? (tur == KasaTur.gider ? 'Gider' : 'Perakende');
+
+  factory KasaKaydi.json(Map<String, dynamic> j) => KasaKaydi(
+        id: j['id'] as String,
+        tarih: DateTime.parse(j['tarih'] as String).toLocal(),
+        tur: KasaTur.values.byName(j['tur'] as String),
+        tutar: (j['tutar'] as num).toDouble(),
+        yontem: KasaYontemi.values.byName(j['yontem'] as String),
+        cariAd: (j['cari'] as Map?)?['ad'] as String?,
+        kategoriAd: (j['gider_kategori'] as Map?)?['ad'] as String?,
+        aciklama: j['aciklama'] as String?,
+        iptal: j['durum'] == 'iptal',
+        islemli: j['islem_id'] != null,
+      );
 }
 
 const _islemAdi = {
@@ -86,7 +138,15 @@ CariHareketi kasaHareketi(Map<String, dynamic> j) {
     detay: j['aciklama'] as String?,
     etki: tur == 'tahsilat' ? -tutar : tutar,
     iptal: j['durum'] == 'iptal',
+    kasaId: j['islem_id'] == null ? j['id'] as String? : null,
   );
+}
+
+/// Arama ekranına verilecek numara: "0555 333 33 33" -> "05553333333". Numara yoksa null.
+String? aranacakNumara(String? telefon) {
+  if (telefon == null) return null;
+  final temiz = telefon.replaceAll(RegExp(r'[^\d+]'), '');
+  return temiz.replaceAll('+', '').length < 3 ? null : temiz;
 }
 
 /// Türkiye telefon numarasını WhatsApp biçimine çevirir: "0555 333 33 33" -> "905553333333"

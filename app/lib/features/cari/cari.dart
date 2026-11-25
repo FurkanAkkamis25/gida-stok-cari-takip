@@ -20,6 +20,8 @@ class Cari {
     this.bakiye = 0,
     this.enYakinVade,
     this.gecikenTutar = 0,
+    this.sonIslem,
+    this.aktif = true,
   });
 
   final String? id;
@@ -40,6 +42,12 @@ class Cari {
   /// Vadesi geçmiş açık tutar (ödemeler en eski borçtan düşülerek hesaplanır)
   final double gecikenTutar;
 
+  /// Son satış, alış, tahsilat veya ödemenin zamanı
+  final DateTime? sonIslem;
+
+  /// Arşivlenen cari listelerde ve işlem ekranlarında görünmez
+  final bool aktif;
+
   bool get vadesiGecti => gecikenTutar > 0;
 
   /// cari_bakiye görünümünden (liste için)
@@ -50,7 +58,9 @@ class Cari {
         telefon: j['telefon'] as String?,
         bakiye: (j['bakiye'] as num).toDouble(),
         enYakinVade: j['en_yakin_vade'] == null ? null : DateTime.parse(j['en_yakin_vade'] as String),
+        sonIslem: j['son_islem'] == null ? null : DateTime.parse(j['son_islem'] as String),
         gecikenTutar: ((j['geciken_tutar'] ?? 0) as num).toDouble(),
+        aktif: j['aktif'] as bool? ?? true,
       );
 
   /// cari tablosundan (form için)
@@ -63,6 +73,7 @@ class Cari {
         adres: j['adres'] as String?,
         varsayilanVadeGun: j['varsayilan_vade_gun'] as int,
         notlar: j['notlar'] as String?,
+        aktif: j['aktif'] as bool? ?? true,
       );
 
   Map<String, dynamic> yazilacak(String firmaId) {

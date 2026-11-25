@@ -6,6 +6,9 @@ import 'package:intl/intl.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../shared/async_gorunum.dart';
+import '../../shared/masaustu.dart';
+import '../../shared/tarih_araligi.dart';
+import '../oturum/oturum.dart';
 import 'islem.dart';
 import 'islem_deposu.dart';
 
@@ -33,36 +36,78 @@ class _IslemGecmisiEkraniState extends ConsumerState<IslemGecmisiEkrani> {
         _Filtre.iptal => i.iptal,
       };
 
+  /// null: son kayıtlar
+  TarihAraligi? _aralik;
+
+  FutureProvider<List<IslemOzeti>> get _kaynak => _aralik == null ? islemListesiProvider : islemAraligiProvider(_aralik!);
+
+  void _yenile() => ref.invalidate(_kaynak);
+
   @override
   Widget build(BuildContext context) {
+    final genis = masaustu(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('İşlem Geçmişi')),
+      appBar: AppBar(
+        title: const Text('İşlem Geçmişi'),
+        actions: genis
+            ? [
+                IconButton(
+                  tooltip: 'Yenile',
+                  icon: const Icon(Icons.refresh),
+                  onPressed: () => _yenile(),
+                ),
+              ]
+            // Masaüstünde kasa defteri yan menüdedir
+            : [
+                if (ref.watch(profilProvider).value?.rol.paraGorur ?? false)
+                  IconButton(
+                    tooltip: 'Kasa defteri',
+                    icon: const Icon(Icons.account_balance_wallet_outlined),
+                    onPressed: () => context.push('/kasa'),
+                  ),
+              ],
+      ),
       body: AsyncGorunum(
-        deger: ref.watch(islemListesiProvider),
-        tekrarDene: () => ref.invalidate(islemListesiProvider),
+        deger: ref.watch(_kaynak),
+        tekrarDene: () => _yenile(),
         veri: (liste) {
-          if (liste.isEmpty) {
+          if (liste.isEmpty && _aralik == null) {
             return const BosDurum(ikon: Icons.receipt_long_outlined, baslik: 'Henüz işlem yok');
           }
           final gorunen = liste.where(_uygun).toList();
+          final filtreler = Wrap(spacing: 8, children: [
+            for (final (f, ad) in const [
+              (_Filtre.tumu, 'Tümü'),
+              (_Filtre.satis, 'Satış'),
+              (_Filtre.alis, 'Alış'),
+              (_Filtre.iade, 'İade'),
+              (_Filtre.iptal, 'İptal'),
+            ])
+              ChoiceChip(label: Text(ad), selected: _filtre == f, onSelected: (_) => setState(() => _filtre = f)),
+            TarihAraligiCipi(secili: _aralik, onSecim: (a) => setState(() => _aralik = a)),
+          ]);
+          if (genis) {
+            return IcerikAlani(children: [
+              Align(alignment: Alignment.centerLeft, child: filtreler),
+              const SizedBox(height: 16),
+              if (gorunen.isEmpty)
+                Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Text('Bu filtrede işlem yok', textAlign: TextAlign.center, style: TextStyle(color: Renk.soluk)),
+                )
+              else
+                IslemTablosu(islemler: gorunen),
+            ]);
+          }
           return RefreshIndicator(
-            onRefresh: () => ref.refresh(islemListesiProvider.future),
+            onRefresh: () => ref.refresh(_kaynak.future),
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
               children: [
-                Wrap(spacing: 8, children: [
-                  for (final (f, ad) in const [
-                    (_Filtre.tumu, 'Tümü'),
-                    (_Filtre.satis, 'Satış'),
-                    (_Filtre.alis, 'Alış'),
-                    (_Filtre.iade, 'İade'),
-                    (_Filtre.iptal, 'İptal'),
-                  ])
-                    ChoiceChip(label: Text(ad), selected: _filtre == f, onSelected: (_) => setState(() => _filtre = f)),
-                ]),
+                filtreler,
                 const SizedBox(height: 4),
                 if (gorunen.isEmpty)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.all(24),
                     child: Text('Bu filtrede işlem yok', textAlign: TextAlign.center, style: TextStyle(color: Renk.soluk)),
                   ),
@@ -76,6 +121,36 @@ class _IslemGecmisiEkraniState extends ConsumerState<IslemGecmisiEkrani> {
   }
 }
 
+/// Masaüstünde işlem listesi
+class IslemTablosu extends StatelessWidget {
+  const IslemTablosu({super.key, required this.islemler});
+  final List<IslemOzeti> islemler;
+
+  @override
+  Widget build(BuildContext context) => VeriTablosu(
+        sutunlar: const [
+          TabloSutunu('Tarih', esnek: 3),
+          TabloSutunu('Tür', esnek: 3),
+          TabloSutunu('Cari', esnek: 4),
+          TabloSutunu('Kalem', esnek: 2),
+          TabloSutunu('Tutar', esnek: 3, sagda: true),
+        ],
+        satirlar: [
+          for (final i in islemler)
+            TabloSatiri(
+              onTap: () => context.push('/islem/${i.id}'),
+              [
+                TabloMetni(_tarihSaat.format(i.tarih), renk: Renk.soluk),
+                TabloMetni(i.iptal ? '${i.tipAdi} (iptal)' : i.tipAdi, kalin: true, cizili: i.iptal, renk: i.iptal ? Renk.soluk : null),
+                TabloMetni(i.cariAd ?? 'Perakende', cizili: i.iptal, renk: i.iptal ? Renk.soluk : null),
+                TabloMetni(i.kalemSayisi == 0 ? 'Ürünsüz' : '${i.kalemSayisi} kalem', renk: Renk.soluk),
+                TabloMetni(para(i.genelToplam), kalin: true, cizili: i.iptal, renk: i.iptal ? Renk.soluk : null),
+              ],
+            ),
+        ],
+      );
+}
+
 class IslemSatiri extends StatelessWidget {
   const IslemSatiri({super.key, required this.islem});
   final IslemOzeti islem;
@@ -83,7 +158,7 @@ class IslemSatiri extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final i = islem;
-    final cizili = i.iptal ? const TextStyle(decoration: TextDecoration.lineThrough, color: Renk.soluk) : null;
+    final cizili = i.iptal ? TextStyle(decoration: TextDecoration.lineThrough, color: Renk.soluk) : null;
     final ikon = switch (i.tip) {
       'satis' => Icons.point_of_sale,
       'alis' => Icons.local_shipping_outlined,

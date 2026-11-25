@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../core/format.dart';
 import '../../core/hata.dart';
 import '../../core/theme.dart';
 import '../../shared/async_gorunum.dart';
+import '../../shared/geri_don.dart';
 import '../../shared/yenile.dart';
 import '../oturum/oturum.dart';
+import '../oturum/profil.dart';
 import '../urun/urun.dart';
 import '../urun/urun_deposu.dart';
+import 'stok.dart';
 import 'stok_deposu.dart';
 import 'urun_arama_alani.dart';
 
@@ -55,13 +57,14 @@ class _SayimEkraniState extends ConsumerState<SayimEkrani> {
     });
   }
 
-  Future<void> _tamamla(String sayimId, int urunSayisi, int farkli) async {
+  Future<void> _tamamla(String sayimId, int urunSayisi, int farkli, int malzeme) async {
     final onay = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('Sayım tamamlansın mı?'),
         content: Text('$urunSayisi ürün sayıldı, $farkli üründe fark var.\n\n'
-            'Farklı olan ürünlerin stoğu sayılan miktara eşitlenecek. Bu işlem geri alınamaz.'),
+            'Farklı olan ürünlerin stoğu sayılan miktara eşitlenecek. '
+            '${malzeme > 0 ? '$malzeme malzemede eksilen miktar üretimde kullanılmış sayılacak. ' : ''}Gerekirse sayımı geri alabilirsiniz.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Vazgeç')),
           TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Tamamla')),
@@ -73,8 +76,47 @@ class _SayimEkraniState extends ConsumerState<SayimEkrani> {
       await ref.read(stokDeposuProvider).sayimTamamla(sayimId);
       ref.invalidate(acikSayimProvider);
       verileriYenile(ref);
-      if (mounted) context.pop();
+      if (mounted) context.geriDon();
     }, basari: 'Sayım tamamlandı, stoklar güncellendi');
+  }
+
+  Future<void> _geriAl(GecmisSayim s) async {
+    final onay = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Son sayım geri alınsın mı?'),
+        content: Text('${s.urunSayisi} üründe sayımın yaptığı düzeltmeler geri alınır. '
+            'Sayımdan sonra yapılan satış ve alışlar korunur.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Vazgeç')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Geri al')),
+        ],
+      ),
+    );
+    if (onay != true) return;
+    await _calistir(() async {
+      await ref.read(stokDeposuProvider).sayimGeriAl(s.id);
+      verileriYenile(ref);
+    }, basari: 'Sayım geri alındı');
+  }
+
+  Future<void> _vazgec(String sayimId) async {
+    final onay = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Sayımdan vazgeçilsin mi?'),
+        content: const Text('Girilen sayım miktarları silinecek. Stoklar değişmeyecek.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Devam et')),
+          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Sayımı sil')),
+        ],
+      ),
+    );
+    if (onay != true) return;
+    await _calistir(() async {
+      await ref.read(stokDeposuProvider).sayimVazgec(sayimId);
+      ref.invalidate(acikSayimProvider);
+    }, basari: 'Sayım silindi, stoklar değişmedi');
   }
 
   @override
@@ -83,7 +125,17 @@ class _SayimEkraniState extends ConsumerState<SayimEkrani> {
     final urunler = ref.watch(urunListesiProvider).value ?? const <Urun>[];
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Sayım')),
+      appBar: AppBar(
+        title: const Text('Sayım'),
+        actions: [
+          if (sayim.value case (final id, _)?)
+            IconButton(
+              tooltip: 'Sayımdan vazgeç',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: _calisiyor ? null : () => _vazgec(id),
+            ),
+        ],
+      ),
       body: AsyncGorunum(
         deger: sayim,
         tekrarDene: () => ref.invalidate(acikSayimProvider),
@@ -94,10 +146,19 @@ class _SayimEkraniState extends ConsumerState<SayimEkrani> {
               baslik: 'Açık sayım yok',
               aciklama: 'Sayım başlatın, rafları dolaşıp ürünleri okutun ve saydığınız miktarı girin. '
                   'Yarım kalırsa daha sonra devam edebilirsiniz.',
-              eylem: SizedBox(
-                width: 240,
-                child: FilledButton(onPressed: _calisiyor ? null : _baslat, child: const Text('Sayım Başlat')),
-              ),
+              eylem: Column(children: [
+                SizedBox(
+                  width: 240,
+                  child: FilledButton(onPressed: _calisiyor ? null : _baslat, child: const Text('Sayım Başlat')),
+                ),
+                if (ref.watch(profilProvider).value!.rol.yapar(Yetki.iptal))
+                  if (ref.watch(gecmisSayimlarProvider).value?.where((g) => !g.geriAlindi).firstOrNull case final son?)
+                    TextButton.icon(
+                      onPressed: _calisiyor ? null : () => _geriAl(son),
+                      icon: const Icon(Icons.undo),
+                      label: Text('Son sayımı geri al (${son.urunSayisi} ürün)'),
+                    ),
+              ]),
             );
           }
           final (sayimId, kalemler) = s;
@@ -107,6 +168,7 @@ class _SayimEkraniState extends ConsumerState<SayimEkrani> {
               if (urunHaritasi[k.urunId] case final u?) (u, k.sayilan),
           ]..sort((a, b) => a.$1.ad.compareTo(b.$1.ad));
           final farkli = satirlar.where((r) => r.$2 != r.$1.stok).length;
+          final malzeme = satirlar.where((r) => r.$1.tur == UrunTur.malzeme && r.$2 < r.$1.stok).length;
 
           return Column(children: [
             Expanded(
@@ -127,10 +189,10 @@ class _SayimEkraniState extends ConsumerState<SayimEkrani> {
                       child: Text('Sayılan ürünler (${satirlar.length})',
                           overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
                     ),
-                    if (farkli > 0) Text('$farkli farklı', style: const TextStyle(color: Renk.sari, fontWeight: FontWeight.w600)),
+                    if (farkli > 0) Text('$farkli farklı', style: TextStyle(color: Renk.sari, fontWeight: FontWeight.w600)),
                   ]),
                   if (satirlar.isEmpty)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.symmetric(vertical: 16),
                       child: Text('Henüz ürün sayılmadı.', style: TextStyle(color: Renk.soluk)),
                     ),
@@ -142,7 +204,7 @@ class _SayimEkraniState extends ConsumerState<SayimEkrani> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                 child: FilledButton(
-                  onPressed: (_calisiyor || satirlar.isEmpty) ? null : () => _tamamla(sayimId, satirlar.length, farkli),
+                  onPressed: (_calisiyor || satirlar.isEmpty) ? null : () => _tamamla(sayimId, satirlar.length, farkli, malzeme),
                   child: Text(satirlar.isEmpty ? 'Ürün sayın' : 'Sayımı Tamamla (${satirlar.length} ürün)'),
                 ),
               ),
@@ -200,7 +262,7 @@ class _MiktarPenceresiState extends State<_MiktarPenceresi> {
   }
 
   void _tamam() {
-    final m = sayiOku(_miktar.text);
+    final m = miktarOku(_miktar.text, tartili: widget.urun.birim != Birim.adet);
     if (m == null || m < 0) return setState(() => _hata = '0 veya daha büyük bir sayı girin');
     Navigator.pop(context, m);
   }
@@ -210,7 +272,7 @@ class _MiktarPenceresiState extends State<_MiktarPenceresi> {
     return AlertDialog(
       title: Text(widget.urun.ad),
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Sistemde: ${miktar(widget.urun.stok)} ${widget.urun.birim.kisa}', style: const TextStyle(color: Renk.soluk)),
+        Text('Sistemde: ${miktar(widget.urun.stok)} ${widget.urun.birim.kisa}', style: TextStyle(color: Renk.soluk)),
         const SizedBox(height: 12),
         TextField(
           controller: _miktar,

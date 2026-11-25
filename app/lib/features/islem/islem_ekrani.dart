@@ -2,10 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/config.dart';
 import '../../core/format.dart';
 import '../../core/hata.dart';
+import '../../core/kimlik.dart';
 import '../../core/theme.dart';
 import '../../shared/async_gorunum.dart';
+import '../../shared/geri_don.dart';
+import '../../shared/masaustu.dart';
+import '../../shared/geri_al.dart';
+import '../../shared/tarih_araligi.dart';
 import '../../shared/yenile.dart';
 import '../cari/cari.dart';
 import '../cari/cari_deposu.dart';
@@ -51,6 +57,9 @@ class _IslemEkraniState extends ConsumerState<IslemEkrani> {
   String _filtre = _sikKullanilan;
   bool _urunsuz = false;
 
+  /// Ödeme yöntemini kullanıcı seçtiyse müşteri seçilince değiştirilmez
+  bool _yontemElle = false;
+
   // 2. adım
   Cari? _cari;
   int _cariVadeGun = 0;
@@ -62,6 +71,12 @@ class _IslemEkraniState extends ConsumerState<IslemEkrani> {
   DateTime? _vade;
   bool _vadeElle = false;
   bool _kaydediliyor = false;
+
+  /// Alınan/ödenen tutarı kullanıcı elle değiştirmediyse toplamı izler
+  bool _odenenElle = false;
+
+  /// Bağlantı kopup "Kaydet"e yeniden basılırsa aynı işlem iki kez yazılmasın
+  final _istekId = yeniKimlik();
 
   bool get _satis => widget.tip == IslemTip.satis;
 
@@ -98,6 +113,9 @@ class _IslemEkraniState extends ConsumerState<IslemEkrani> {
   // ---------------------------------------------------------------- 1. adım
 
   bool _fiyatGorunur(Rol rol) => _satis ? rol.satisFiyatiGorur : true; // alış fiyatını irsaliyeden depocu da girer
+
+  /// Malzeme satılmaz, kendi üretilen ürün alınmaz
+  bool _islemeUygun(Urun u) => u.tur != (_satis ? UrunTur.malzeme : UrunTur.uretim);
 
   double _varsayilanFiyat(Urun u) => (_satis ? u.satisFiyati : u.alisFiyati) ?? 0;
 
@@ -138,7 +156,7 @@ class _IslemEkraniState extends ConsumerState<IslemEkrani> {
     if (kod != null) await _barkodIsle(kod);
   }
 
-  Future<void> _barkodIsle(String kod) async {
+  Future<void> _barkodIsle(String kod, {bool elle = false}) async {
     try {
       final harita = await ref.read(barkodHaritasiProvider.future);
       final urunler = await ref.read(urunListesiProvider.future);
@@ -148,7 +166,13 @@ class _IslemEkraniState extends ConsumerState<IslemEkrani> {
       if (urun == null) {
         // Barkod kayıtlı ama ürün listede yoksa ürün arşivlenmiştir
         if (sonuc != null) return bildir(context, 'Bu barkod arşivlenmiş bir ürüne ait', hata: true);
-        return _bilinmeyenBarkod(kod);
+        if (elle && !barkodGecerli(kod)) return bildir(context, barkodBulunamadi, hata: true);
+        // Ürün oluşturulduysa / bağlandıysa sepete ekle
+        if (await bilinmeyenBarkodEkle(context, ref, kod) && mounted) await _barkodIsle(kod);
+        return;
+      }
+      if (!_islemeUygun(urun)) {
+        return bildir(context, '${urun.ad}: ${urun.tur == UrunTur.malzeme ? 'malzeme satılamaz' : 'kendi üretiminiz için alış girilmez'}', hata: true);
       }
       _arama.clear();
       await _urunEkle(urun, miktar: sonuc!.miktar);
@@ -157,32 +181,9 @@ class _IslemEkraniState extends ConsumerState<IslemEkrani> {
     }
   }
 
-  Future<void> _bilinmeyenBarkod(String kod) async {
-    final secim = await bilinmeyenBarkodSor(context, kod);
-    if (secim == null || !mounted) return;
-    switch (secim) {
-      case BilinmeyenBarkodSecimi.yeniUrun:
-        await context.push('/urun/yeni?barkod=${Uri.encodeComponent(kod)}');
-      case BilinmeyenBarkodSecimi.mevcutaBagla:
-        final urun = await urunSec(context);
-        if (urun == null) return;
-        try {
-          await ref.read(islemDeposuProvider).barkodBagla(ref.read(profilProvider).value!.firmaId, urun.id!, kod);
-        } catch (e) {
-          if (mounted) bildir(context, hataMesaji(e), hata: true);
-          return;
-        }
-    }
-    ref.invalidate(barkodHaritasiProvider);
-    ref.invalidate(urunListesiProvider);
-    // Ürün oluşturulduysa / bağlandıysa sepete ekle
-    final harita = await ref.read(barkodHaritasiProvider.future);
-    if (barkodCoz(kod, harita) != null && mounted) await _barkodIsle(kod);
-  }
-
   void _aramaGonder(String metin) {
     // Rakamlardan oluşan uzun bir giriş barkod olarak yorumlanır (elle barkod yazma)
-    if (RegExp(r'^\d{7,14}$').hasMatch(metin.trim())) _barkodIsle(metin.trim());
+    if (RegExp(r'^\d{7,14}$').hasMatch(metin.trim())) _barkodIsle(metin.trim(), elle: true);
   }
 
   // ---------------------------------------------------------------- 2. adım
@@ -197,19 +198,30 @@ class _IslemEkraniState extends ConsumerState<IslemEkrani> {
     setState(() {
       _urunsuz = urunsuz;
       _adim = 1;
-      _odenen.text = sayiYaz(urunsuz ? null : sepetToplami(_sepet));
-      _yontem = urunsuz && _satis ? OdemeYontemi.veresiye : OdemeYontemi.nakit;
+      _odenenElle = false;
+      _odenen.text = _genelToplam > 0 ? sayiYaz(_genelToplam) : '';
+      // Müşteri yoksa perakendedir; veresiye ancak müşteriye yazılabilir
+      _yontem = urunsuz && _satis && _cari != null ? OdemeYontemi.veresiye : OdemeYontemi.nakit;
+      _yontemElle = false;
     });
   }
 
+  void _toplamDegisti() => setState(() {
+        if (!_odenenElle) _odenen.text = _genelToplam > 0 ? sayiYaz(_genelToplam) : '';
+      });
+
   void _yontemSec(OdemeYontemi y) => setState(() {
+        _yontemElle = true;
         _yontem = y;
         if (y != OdemeYontemi.veresiye && (sayiOku(_odenen.text) ?? 0) == 0) _odenen.text = sayiYaz(_genelToplam);
       });
 
   Future<void> _cariSec() async {
     final secilen = await cariSec(context, widget.tip.cariTipi);
-    if (secilen != null) await _cariyiSec(secilen);
+    if (secilen == null) return;
+    // Tutar girip müşteri seçmek neredeyse hep veresiyedir
+    if (_urunsuz && _satis && !_yontemElle && !_odenenElle) _yontem = OdemeYontemi.veresiye;
+    await _cariyiSec(secilen);
   }
 
   Future<void> _cariyiSec(Cari secilen) async {
@@ -236,9 +248,9 @@ class _IslemEkraniState extends ConsumerState<IslemEkrani> {
     final simdi = DateTime.now();
     final secilen = await showDatePicker(
       context: context,
-      initialDate: _vade ?? simdi.add(const Duration(days: 15)),
+      initialDate: sinirla(_vade ?? simdi.add(const Duration(days: 15)), simdi, simdi.add(const Duration(days: 365 * 5))),
       firstDate: simdi,
-      lastDate: simdi.add(const Duration(days: 365)),
+      lastDate: simdi.add(const Duration(days: 365 * 5)),
       helpText: 'Vade tarihi',
     );
     if (secilen != null) {
@@ -267,7 +279,7 @@ class _IslemEkraniState extends ConsumerState<IslemEkrani> {
     if (hata != null) return bildir(context, hata, hata: true);
     setState(() => _kaydediliyor = true);
     try {
-      await ref.read(islemDeposuProvider).kaydet(islemJson(
+      final id = await ref.read(islemDeposuProvider).kaydet(islemJson(
             tip: widget.tip,
             sepet: _urunsuz ? const [] : _sepet,
             urunsuzTutar: _urunsuz ? _araToplam : null,
@@ -277,11 +289,15 @@ class _IslemEkraniState extends ConsumerState<IslemEkrani> {
             vade: _kalan > 0.001 ? _vade : null,
             iskontoTutar: _iskontoTutar,
             aciklama: _aciklama.text,
+            istekId: _istekId,
           ));
       verileriYenile(ref);
       if (!mounted) return;
-      bildir(context, '${widget.tip.baslik} kaydedildi · ${para(_genelToplam)}');
-      context.pop();
+      final mesaj = '${widget.tip.baslik} kaydedildi · ${para(_genelToplam)}';
+      ref.read(profilProvider).value!.rol.yapar(Yetki.iptal)
+          ? bildirGeriAl(context, mesaj, (kap) => kap.read(islemDeposuProvider).iptalEt(id, 'Hemen geri alındı'))
+          : bildir(context, mesaj);
+      context.geriDon();
     } catch (e) {
       if (mounted) bildir(context, hataMesaji(e), hata: true);
     } finally {
@@ -310,6 +326,30 @@ class _IslemEkraniState extends ConsumerState<IslemEkrani> {
   @override
   Widget build(BuildContext context) {
     final rol = ref.watch(profilProvider).value!.rol;
+    final iskelet = Scaffold(
+      appBar: AppBar(
+        // Sayfa adresle açıldıysa geri okuyla ürün adımına dönülebilsin
+        leading: _adim == 1
+            ? BackButton(
+                onPressed: () => setState(() {
+                  _adim = 0;
+                  _urunsuz = false;
+                }),
+              )
+            : null,
+        title: Text(widget.tip.baslik),
+        actions: [Padding(padding: const EdgeInsets.only(right: 16), child: Center(child: Text('${_adim + 1} / 2')))],
+      ),
+      body: _adim == 0 ? _urunAdimi(rol) : _odemeAdimi(),
+      bottomNavigationBar: masaustu(context) && _adim == 0
+          ? null
+          : SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: _ilerlemeDugmesi(),
+              ),
+            ),
+    );
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (cikti, _) async {
@@ -320,33 +360,24 @@ class _IslemEkraniState extends ConsumerState<IslemEkrani> {
             _urunsuz = false;
           });
         }
-        if (await _cikisOnayi() && context.mounted) context.pop();
+        if (await _cikisOnayi() && context.mounted) context.geriDon();
       },
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(widget.tip.baslik),
-          actions: [Padding(padding: const EdgeInsets.only(right: 16), child: Center(child: Text('${_adim + 1} / 2')))],
-        ),
-        body: _adim == 0 ? _urunAdimi(rol) : _odemeAdimi(),
-        bottomNavigationBar: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-            child: _adim == 0
-                ? FilledButton(
-                    onPressed: _sepet.isEmpty ? null : _odemeyeGec,
-                    child: Text(_sepet.isEmpty ? 'Ürün ekleyin' : 'Devam · ${para(sepetToplami(_sepet))}'),
-                  )
-                : FilledButton(
-                    onPressed: _kaydediliyor ? null : _kaydet,
-                    child: _kaydediliyor
-                        ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
-                        : Text(widget.tip.kaydetEtiketi),
-                  ),
-          ),
-        ),
-      ),
+      // Masaüstünde ürün adımı iki sütunludur (düğme sepetin altında); ödeme adımı ortada durur
+      child: _adim == 0 ? iskelet : DarSayfa(child: iskelet),
     );
   }
+
+  Widget _ilerlemeDugmesi() => _adim == 0
+      ? FilledButton(
+          onPressed: _sepet.isEmpty ? null : _odemeyeGec,
+          child: Text(_sepet.isEmpty ? 'Ürün ekleyin' : 'Devam · ${para(sepetToplami(_sepet))}'),
+        )
+      : FilledButton(
+          onPressed: _kaydediliyor ? null : _kaydet,
+          child: _kaydediliyor
+              ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
+              : Text(widget.tip.kaydetEtiketi),
+        );
 
   Widget _urunAdimi(Rol rol) {
     final urunler = ref.watch(urunListesiProvider);
@@ -358,7 +389,8 @@ class _IslemEkraniState extends ConsumerState<IslemEkrani> {
     return AsyncGorunum(
       deger: urunler,
       tekrarDene: () => ref.invalidate(urunListesiProvider),
-      veri: (liste) {
+      veri: (hepsi) {
+        final liste = hepsi.where(_islemeUygun).toList();
         final aranan = metinSade(_arama.text);
         final sikVar = liste.any((u) => u.sikKullanilan);
         final filtre = (_filtre == _sikKullanilan && !sikVar) ? _tumu : _filtre;
@@ -369,9 +401,7 @@ class _IslemEkraniState extends ConsumerState<IslemEkrani> {
           return u.kategoriId == filtre;
         }).take(40).toList();
 
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-          children: [
+        final urunBolumu = <Widget>[
             Row(children: [
               Expanded(
                 child: TextField(
@@ -392,21 +422,23 @@ class _IslemEkraniState extends ConsumerState<IslemEkrani> {
                   onSubmitted: _aramaGonder,
                 ),
               ),
-              const SizedBox(width: 8),
-              IconButton.filled(
-                tooltip: 'Kamerayla barkod okut',
-                iconSize: 28,
-                style: IconButton.styleFrom(minimumSize: const Size(52, 52)),
-                onPressed: _barkodTara,
-                icon: const Icon(Icons.qr_code_scanner),
-              ),
+              if (Config.telefonOzellikleri) ...[
+                const SizedBox(width: 8),
+                IconButton.filled(
+                  tooltip: 'Kamerayla barkod okut',
+                  iconSize: 28,
+                  style: IconButton.styleFrom(minimumSize: const Size(52, 52)),
+                  onPressed: _barkodTara,
+                  icon: const Icon(Icons.qr_code_scanner),
+                ),
+              ],
             ]),
             if (!_satis && _sepet.isEmpty) ...[
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                icon: const Icon(Icons.document_scanner_outlined),
-                label: const Text('İrsaliyeden oku (yapay zeka)'),
+                icon: Icon(Config.telefonOzellikleri ? Icons.document_scanner_outlined : Icons.content_paste),
+                label: Text(Config.telefonOzellikleri ? 'İrsaliyeden oku (yapay zeka)' : 'İrsaliye metnini yapıştır'),
                 onPressed: () => context.pushReplacement('/irsaliye'),
               ),
             ],
@@ -421,7 +453,7 @@ class _IslemEkraniState extends ConsumerState<IslemEkrani> {
             ),
             const SizedBox(height: 4),
             if (gorunen.isEmpty)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.all(16),
                 child: Text('Ürün bulunamadı', textAlign: TextAlign.center, style: TextStyle(color: Renk.soluk)),
               ),
@@ -432,7 +464,7 @@ class _IslemEkraniState extends ConsumerState<IslemEkrani> {
                 title: Text(u.ad, style: const TextStyle(fontWeight: FontWeight.w600)),
                 subtitle: Text(sktOzeti(u, lotlar[u.id]),
                     style: TextStyle(
-                        color: (_satis && (u.stok <= 0 || (lotlar[u.id]?.firstOrNull?.sktGecti ?? false)))
+                        color: (_satis && u.stokTutulur && (u.stok <= 0 || (lotlar[u.id]?.firstOrNull?.sktGecti ?? false)))
                             ? Renk.kirmizi
                             : Renk.soluk)),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -442,11 +474,12 @@ class _IslemEkraniState extends ConsumerState<IslemEkrani> {
                       child: FittedBox(fit: BoxFit.scaleDown, child: Text(para(_varsayilanFiyat(u)))),
                     ),
                   const SizedBox(width: 8),
-                  const Icon(Icons.add_circle, color: Renk.ana),
+                  Icon(Icons.add_circle, color: Renk.ana),
                 ]),
                 onTap: () => _urunEkle(u),
               ),
-            const Divider(height: 32),
+        ];
+        final sepetBolumu = <Widget>[
             Row(children: [
               Expanded(
                 child: Text('Sepet (${_sepet.length})', overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -464,17 +497,54 @@ class _IslemEkraniState extends ConsumerState<IslemEkrani> {
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Text(
                   _satis ? 'Ürün okutun veya listeden seçin.' : 'Gelen ürünleri okutun veya listeden seçin.',
-                  style: const TextStyle(color: Renk.soluk),
+                  style: TextStyle(color: Renk.soluk),
                 ),
               ),
             for (var i = 0; i < _sepet.length; i++) _SepetSatiri(kalem: _sepet[i], tip: widget.tip, onTap: () => _kalemDuzenle(i)),
-            const SizedBox(height: 8),
-            Center(
-              child: TextButton(
-                onPressed: () => _odemeyeGec(urunsuz: true),
-                child: const Text('Ürün seçmeden devam: sadece tutar gir'),
+            if (_satis)
+              for (final u in stokUyarilari(_sepet))
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(u, style: TextStyle(color: Renk.kirmizi, fontWeight: FontWeight.w600)),
+                ),
+        ];
+        final urunsuzDevam = Center(
+          child: TextButton(
+            onPressed: () => _odemeyeGec(urunsuz: true),
+            child: const Text('Ürün seçmeden devam: sadece tutar gir'),
+          ),
+        );
+
+        if (masaustu(context)) {
+          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(24, 4, 12, 24), children: urunBolumu)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 24, 24),
+              child: SizedBox(
+                width: 380,
+                child: Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Expanded(child: ListView(children: sepetBolumu)),
+                      urunsuzDevam,
+                      const SizedBox(height: 8),
+                      _ilerlemeDugmesi(),
+                    ]),
+                  ),
+                ),
               ),
             ),
+          ]);
+        }
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          children: [
+            ...urunBolumu,
+            const Divider(height: 32),
+            ...sepetBolumu,
+            const SizedBox(height: 8),
+            urunsuzDevam,
           ],
         );
       },
@@ -494,7 +564,7 @@ class _IslemEkraniState extends ConsumerState<IslemEkrani> {
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
             decoration: const InputDecoration(labelText: 'Tutar (₺)'),
-            onChanged: (_) => setState(() {}),
+            onChanged: (_) => _toplamDegisti(),
           ),
           const SizedBox(height: 12),
         ] else
@@ -502,7 +572,7 @@ class _IslemEkraniState extends ConsumerState<IslemEkrani> {
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Row(children: [
-                Text('${_sepet.length} kalem', style: const TextStyle(color: Renk.soluk)),
+                Text('${_sepet.length} kalem', style: TextStyle(color: Renk.soluk)),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Align(
@@ -520,9 +590,9 @@ class _IslemEkraniState extends ConsumerState<IslemEkrani> {
         Card(
           child: ListTile(
             leading: Icon(_satis ? Icons.person_outline : Icons.local_shipping_outlined),
-            title: Text(_cari?.ad ?? '${widget.tip.cariTipi.etiket} seç'),
+            title: Text(_cari?.ad ?? (_satis ? 'Perakende satış' : '${widget.tip.cariTipi.etiket} seç')),
             subtitle: Text(_cari == null
-                ? (_satis ? 'Seçmezseniz perakende satış olur' : 'Seçmezseniz tutarın tamamı ödenmelidir')
+                ? (_satis ? 'Veresiye için dokunup müşteri seçin' : 'Seçmezseniz tutarın tamamı ödenmelidir')
                 : 'Mevcut bakiye: ${para(_cari!.bakiye.abs())}${_cari!.bakiye < 0 ? ' (borcumuz)' : ''}'),
             trailing: _cari == null
                 ? const Icon(Icons.chevron_right)
@@ -531,6 +601,12 @@ class _IslemEkraniState extends ConsumerState<IslemEkrani> {
                     icon: const Icon(Icons.close),
                     onPressed: () => setState(() {
                       _cari = null;
+                      // Müşterisiz veresiye olmaz
+                      if (_yontem == OdemeYontemi.veresiye) {
+                        _yontem = OdemeYontemi.nakit;
+                        _odenen.text = sayiYaz(_genelToplam);
+                      }
+                      _yontemElle = false;
                       _vade = null;
                       _cariVadeGun = 0;
                     }),
@@ -556,7 +632,7 @@ class _IslemEkraniState extends ConsumerState<IslemEkrani> {
               labelText: '$odenenEtiketi tutar (₺)',
               helperText: 'Bir kısmı ödendiyse ödenen kadarını yazın',
             ),
-            onChanged: (_) => setState(() {}),
+            onChanged: (_) => setState(() => _odenenElle = true),
           ),
         ],
         if (_kalan > 0.001 && _genelToplam > 0) ...[
@@ -566,7 +642,7 @@ class _IslemEkraniState extends ConsumerState<IslemEkrani> {
             decoration: BoxDecoration(color: Renk.sariAcik, borderRadius: BorderRadius.circular(12)),
             child: Text(
               _satis ? 'Kalan ${para(_kalan)} müşterinin borcuna yazılacak' : 'Kalan ${para(_kalan)} tedarikçiye borç olarak yazılacak',
-              style: const TextStyle(color: Renk.sari, fontWeight: FontWeight.w500),
+              style: TextStyle(color: Renk.sari, fontWeight: FontWeight.w500),
             ),
           ),
           if (_cari != null)
@@ -588,7 +664,7 @@ class _IslemEkraniState extends ConsumerState<IslemEkrani> {
               controller: _iskonto,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: const InputDecoration(labelText: 'Toplamdan iskonto (₺)'),
-              onChanged: (_) => setState(() {}),
+              onChanged: (_) => _toplamDegisti(),
             ),
             const SizedBox(height: 12),
             TextField(controller: _aciklama, decoration: const InputDecoration(labelText: 'Açıklama')),
@@ -597,7 +673,7 @@ class _IslemEkraniState extends ConsumerState<IslemEkrani> {
         ),
         if (hata != null && (!_urunsuz || _tutar.text.isNotEmpty)) ...[
           const SizedBox(height: 8),
-          Text(hata, style: const TextStyle(color: Renk.kirmizi)),
+          Text(hata, style: TextStyle(color: Renk.kirmizi)),
         ],
       ],
     );
@@ -640,8 +716,8 @@ class _SepetSatiri extends StatelessWidget {
       title: Text(u.ad),
       subtitle: Text.rich(TextSpan(children: [
         TextSpan(text: detay),
-        if (sktEksik) const TextSpan(text: '\nSKT girilmedi', style: TextStyle(color: Renk.sari)),
-        if (fiyatEksik) const TextSpan(text: '\nFiyat girilmedi', style: TextStyle(color: Renk.sari)),
+        if (sktEksik) TextSpan(text: '\nSKT girilmedi', style: TextStyle(color: Renk.sari)),
+        if (fiyatEksik) TextSpan(text: '\nFiyat girilmedi', style: TextStyle(color: Renk.sari)),
       ])),
       trailing: Text(para(kalem.satirToplam), style: const TextStyle(fontWeight: FontWeight.w700)),
     );

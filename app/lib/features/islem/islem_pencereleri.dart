@@ -6,11 +6,15 @@ import 'package:intl/intl.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../shared/async_gorunum.dart';
+import '../../shared/tarih_araligi.dart';
 import '../cari/cari.dart';
 import '../cari/cari_deposu.dart';
+import '../oturum/oturum.dart';
 import '../urun/urun.dart';
 import '../urun/urun_deposu.dart';
+import 'barkod.dart';
 import 'islem.dart';
+import 'islem_deposu.dart';
 
 final tarihBicimi = DateFormat('dd.MM.yyyy');
 
@@ -61,11 +65,12 @@ class _KalemPenceresiState extends State<_KalemPenceresi> {
 
   Future<void> _sktSec() async {
     final simdi = DateTime.now();
+    final ilk = DateTime(simdi.year - 1), son = DateTime(simdi.year + 10, 12, 31);
     final secilen = await showDatePicker(
       context: context,
-      initialDate: _skt ?? simdi.add(const Duration(days: 7)),
-      firstDate: simdi.subtract(const Duration(days: 365)),
-      lastDate: simdi.add(const Duration(days: 365 * 5)),
+      initialDate: sinirla(_skt ?? simdi.add(const Duration(days: 7)), ilk, son),
+      firstDate: ilk,
+      lastDate: son,
       helpText: 'Son kullanma tarihi',
     );
     if (secilen != null) setState(() => _skt = secilen);
@@ -78,7 +83,7 @@ class _KalemPenceresiState extends State<_KalemPenceresi> {
       (
         SepetKalemi(
           urun: _urun,
-          miktar: sayiOku(_miktar.text)!,
+          miktar: miktarOku(_miktar.text, tartili: _urun.birim != Birim.adet)!,
           birimFiyat: widget.fiyatGorunur ? (sayiOku(_fiyat.text) ?? 0) : widget.kalem.birimFiyat,
           iskontoOrani: sayiOku(_iskonto.text) ?? 0,
           lotNo: _alis ? _lot.text.trim() : null,
@@ -99,7 +104,7 @@ class _KalemPenceresiState extends State<_KalemPenceresi> {
         child: SingleChildScrollView(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
             Text(_urun.ad, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-            if (!_alis) Text('Stok: ${miktar(_urun.stok)} ${_urun.birim.kisa}', style: const TextStyle(color: Renk.soluk)),
+            if (!_alis && _urun.stokTutulur) Text('Stok: ${miktar(_urun.stok)} ${_urun.birim.kisa}', style: TextStyle(color: Renk.soluk)),
             const SizedBox(height: 16),
             Row(children: [
               Expanded(
@@ -108,7 +113,8 @@ class _KalemPenceresiState extends State<_KalemPenceresi> {
                   autofocus: true,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   decoration: InputDecoration(labelText: 'Miktar (${_urun.birim.kisa})'),
-                  validator: (v) => ((sayiOku(v ?? '') ?? 0) <= 0) ? 'Sıfırdan büyük olmalı' : null,
+                  validator: (v) =>
+                      ((miktarOku(v ?? '', tartili: _urun.birim != Birim.adet) ?? 0) <= 0) ? 'Sıfırdan büyük olmalı' : null,
                 ),
               ),
               if (widget.fiyatGorunur) ...[
@@ -227,7 +233,7 @@ class _CariSeciciState extends ConsumerState<_CariSecici> {
                     .toList()
                   ..sort((a, b) => a.ad.compareTo(b.ad));
                 if (uygun.isEmpty) {
-                  return Center(child: Text('Kayıt bulunamadı. "Yeni" ile ekleyebilirsiniz.', style: const TextStyle(color: Renk.soluk)));
+                  return Center(child: Text('Kayıt bulunamadı. "Yeni" ile ekleyebilirsiniz.', style: TextStyle(color: Renk.soluk)));
                 }
                 return ListView(children: [
                   for (final c in uygun)
@@ -250,7 +256,26 @@ class _CariSeciciState extends ConsumerState<_CariSecici> {
 
 enum BilinmeyenBarkodSecimi { yeniUrun, mevcutaBagla }
 
-/// Tanınmayan barkod okutulduğunda ne yapılacağını sorar.
+/// Kayıtlı olmayan barkod için: yeni ürün açtırır veya mevcut ürüne bağlatır.
+/// Barkod artık kayıtlıysa true döner; çağıran ekran barkodu yeniden işler.
+Future<bool> bilinmeyenBarkodEkle(BuildContext context, WidgetRef ref, String kod) async {
+  final secim = await bilinmeyenBarkodSor(context, kod);
+  if (secim == null || !context.mounted) return false;
+  switch (secim) {
+    case BilinmeyenBarkodSecimi.yeniUrun:
+      await context.push('/urun/yeni?barkod=${Uri.encodeComponent(kod)}');
+    case BilinmeyenBarkodSecimi.mevcutaBagla:
+      final urun = await urunSec(context);
+      if (urun == null) return false;
+      await ref.read(islemDeposuProvider).barkodBagla(ref.read(profilProvider).value!.firmaId, urun.id!, kod);
+  }
+  if (!context.mounted) return false;
+  ref.invalidate(barkodHaritasiProvider);
+  ref.invalidate(urunListesiProvider);
+  return barkodCoz(kod, await ref.read(barkodHaritasiProvider.future)) != null;
+}
+
+/// Kayıtlı olmayan barkod okutulduğunda ne yapılacağını sorar.
 Future<BilinmeyenBarkodSecimi?> bilinmeyenBarkodSor(BuildContext context, String barkod) =>
     showModalBottomSheet<BilinmeyenBarkodSecimi>(
       context: context,
@@ -258,8 +283,8 @@ Future<BilinmeyenBarkodSecimi?> bilinmeyenBarkodSor(BuildContext context, String
       builder: (context) => Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Barkod tanınmadı', style: Theme.of(context).textTheme.titleMedium),
-          Text(barkod, style: const TextStyle(color: Renk.soluk)),
+          Text('Barkod mevcut değil, lütfen ekleyin', style: Theme.of(context).textTheme.titleMedium),
+          Text(barkod, style: TextStyle(color: Renk.soluk)),
           const SizedBox(height: 16),
           FilledButton(
             onPressed: () => Navigator.pop(context, BilinmeyenBarkodSecimi.yeniUrun),

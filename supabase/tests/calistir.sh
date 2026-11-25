@@ -9,7 +9,7 @@ trap 'docker rm -f "$K" >/dev/null' EXIT
 until docker exec "$K" pg_isready -U postgres -q 2>/dev/null; do sleep 1; done; sleep 2
 P() { docker exec -i "$K" psql -q -U postgres "$@"; }
 P -v ON_ERROR_STOP=1 < supabase/tests/00_supabase_taklidi.sql
-for f in supabase/migrations/*.sql; do P -v ON_ERROR_STOP=1 < "$f" >/dev/null || { echo "GOC HATASI: $f"; exit 1; }; done
+for f in supabase/migrations/*.sql; do P -1 -v ON_ERROR_STOP=1 < "$f" >/dev/null || { echo "GOC HATASI: $f"; exit 1; }; done
 
 echo "##### Güvenlik"
 G=$(P < supabase/tests/10_guvenlik.sql 2>&1 | grep -E "ACIK|ENGELLENDI|TAMAM|ERROR")
@@ -21,6 +21,36 @@ I=$(P < supabase/tests/20_iade.sql 2>&1)
 echo "$I" | grep -E "TAMAM|ACIK|ENGELLENDI|ERROR" | cut -c1-100
 A=$((A + $(echo "$I" | grep -c "ERROR")))
 A=$((A + $(echo "$I" | grep -c "ACIK")))
+
+echo "##### Gözden geçirme"
+Z=$(P < supabase/tests/30_gozden_gecirme.sql 2>&1)
+echo "$Z" | grep -E "TAMAM|ACIK|ENGELLENDI|ERROR" | cut -c1-110
+A=$((A + $(echo "$Z" | grep -c "ERROR")))
+A=$((A + $(echo "$Z" | grep -c "ACIK")))
+
+echo "##### İlk kurulum"
+Y=$(P < supabase/tests/40_ilk_kurulum.sql 2>&1)
+echo "$Y" | grep -E "TAMAM|ACIK|ENGELLENDI|ERROR" | cut -c1-110
+A=$((A + $(echo "$Y" | grep -c "ERROR")))
+A=$((A + $(echo "$Y" | grep -c "ACIK")))
+
+echo "##### Üretim"
+X=$(P < supabase/tests/50_uretim.sql 2>&1)
+echo "$X" | grep -E "TAMAM|ACIK|ENGELLENDI|ERROR" | cut -c1-110
+A=$((A + $(echo "$X" | grep -c "ERROR")))
+A=$((A + $(echo "$X" | grep -c "ACIK")))
+
+echo "##### Özel roller"
+W=$(P < supabase/tests/60_roller.sql 2>&1)
+echo "$W" | grep -E "TAMAM|ACIK|ENGELLENDI|ERROR" | cut -c1-110
+A=$((A + $(echo "$W" | grep -c "ERROR")))
+A=$((A + $(echo "$W" | grep -c "ACIK")))
+
+echo "##### Rapor, personel, geri alma"
+V=$(P < supabase/tests/70_rapor_geri_al.sql 2>&1)
+echo "$V" | grep -E "TAMAM|ACIK|ENGELLENDI|ERROR" | cut -c1-110
+A=$((A + $(echo "$V" | grep -c "ERROR")))
+A=$((A + $(echo "$V" | grep -c "ACIK")))
 
 echo "##### Eş zamanlılık: stokta 10 adet varken 30 kişi aynı anda 1'er adet satıyor"
 P -v ON_ERROR_STOP=1 >/dev/null <<'SQL'

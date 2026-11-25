@@ -1,11 +1,11 @@
 {
-    "name": "stok_cari",
-    "short_name": "stok_cari",
+    "name": "Terazi: Stok ve Veresiye Defteri",
+    "short_name": "Terazi",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#0E6B52",
+    "theme_color": "#0E6B52",
+    "description": "Gıda işletmeleri için stok ve veresiye defteri",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

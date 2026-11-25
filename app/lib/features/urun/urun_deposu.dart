@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/sayfala.dart';
 import '../../core/supabase.dart';
 import '../oturum/oturum.dart';
 import 'urun.dart';
@@ -30,12 +31,12 @@ class UrunDeposu {
   final SupabaseClient _db;
 
   Future<List<Urun>> urunler() async {
-    final satirlar = await _db.from('urun_gorunum').select().eq('aktif', true).order('ad');
+    final satirlar = await tumSatirlar((b, s) => _db.from('urun_gorunum').select().eq('aktif', true).order('ad').order('id').range(b, s));
     return satirlar.map(Urun.json).toList();
   }
 
   Future<List<Urun>> arsivUrunleri() async {
-    final satirlar = await _db.from('urun_gorunum').select().eq('aktif', false).order('ad');
+    final satirlar = await tumSatirlar((b, s) => _db.from('urun_gorunum').select().eq('aktif', false).order('ad').order('id').range(b, s));
     return satirlar.map(Urun.json).toList();
   }
 
