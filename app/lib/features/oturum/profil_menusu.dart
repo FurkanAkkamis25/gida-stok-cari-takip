@@ -7,6 +7,7 @@ import '../../core/tercihler.dart';
 import '../../core/theme.dart';
 import '../../shared/async_gorunum.dart';
 import '../calisan/calisanlar_ekrani.dart';
+import '../rehber/rehber.dart';
 import 'oturum.dart';
 import 'profil.dart';
 
@@ -78,6 +79,20 @@ class ProfilMenusu extends ConsumerWidget {
             contentPadding: EdgeInsets.zero,
             leading: Icon(Icons.dark_mode_outlined),
             title: Text('Görünüm'),
+          ),
+        ),
+        PopupMenuItem(
+          onTap: () {
+            context.go('/');
+            // Menü kapanıp ana sayfa çizilsin
+            Future.delayed(const Duration(milliseconds: 400), () {
+              if (context.mounted) rehberiAc(context, ref);
+            });
+          },
+          child: const ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.school_outlined),
+            title: Text('Kullanım rehberi'),
           ),
         ),
         PopupMenuItem(

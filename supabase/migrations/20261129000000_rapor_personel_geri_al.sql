@@ -326,7 +326,7 @@ begin
     'kalan', coalesce(cardinality(p_urunler), 0) + coalesce(cardinality(p_cariler), 0) - cardinality(v_silinecek) - cardinality(v_cari));
 end $$;
 
-create function pg_temp.degistir(p_fn text, p_eski text, p_yeni text) returns void
+create or replace function pg_temp.degistir(p_fn text, p_eski text, p_yeni text) returns void
 language plpgsql as $$
 declare
   v_oid oid;
@@ -340,11 +340,11 @@ begin
 end $$;
 select pg_temp.degistir('rapor_ozet', 'h.tur = ''fire'' and', 'h.tur = ''fire'' and h.geri_alindi is null and');
 select pg_temp.degistir('rapor_ozet', 'h.tur = ''kullanim'' and', 'h.tur = ''kullanim'' and h.geri_alindi is null and');
-select pg_temp.degistir('urun_aktar', 'v_yeni := v_yeni + 1;', 'v_yeni := v_yeni + 1; v_idler := v_idler || v_urun;');
 select pg_temp.degistir('urun_aktar', 'v_atlanan text[] := ''{}'';', 'v_atlanan text[] := ''{}''; v_idler uuid[] := ''{}'';');
+select pg_temp.degistir('urun_aktar', 'v_yeni := v_yeni + 1;', 'v_yeni := v_yeni + 1; v_idler := v_idler || v_urun;');
 select pg_temp.degistir('urun_aktar', '''atlanan'', to_jsonb(v_atlanan)', '''atlanan'', to_jsonb(v_atlanan), ''idler'', to_jsonb(v_idler)');
-select pg_temp.degistir('cari_aktar', 'v_yeni := v_yeni + 1;', 'v_yeni := v_yeni + 1; v_idler := v_idler || v_cari;');
 select pg_temp.degistir('cari_aktar', 'v_atlanan text[] := ''{}'';', 'v_atlanan text[] := ''{}''; v_idler uuid[] := ''{}'';');
+select pg_temp.degistir('cari_aktar', 'v_yeni := v_yeni + 1;', 'v_yeni := v_yeni + 1; v_idler := v_idler || v_cari;');
 select pg_temp.degistir('cari_aktar', '''atlanan'', to_jsonb(v_atlanan)', '''atlanan'', to_jsonb(v_atlanan), ''idler'', to_jsonb(v_idler)');
 
 revoke execute on function kdv_ozet(date, date), nakit_akisi(date, date), stok_degeri(), fire_geri_al(uuid),

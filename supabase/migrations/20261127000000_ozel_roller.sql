@@ -113,7 +113,7 @@ create policy malzeme_cikis_oku on malzeme_cikis for select
   using (firma_id = aktif_firma_id() and yetki('depo'));
 
 -- Fonksiyonlardaki rol denetimi yerinde değiştirilir; beklenen metin bulunamazsa göç durur
-create function pg_temp.degistir(p_fn text, p_eski text, p_yeni text) returns void
+create or replace function pg_temp.degistir(p_fn text, p_eski text, p_yeni text) returns void
 language plpgsql as $$
 declare
   v_oid oid;

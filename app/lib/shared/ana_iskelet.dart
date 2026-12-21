@@ -9,6 +9,7 @@ import '../features/cari/cari.dart';
 import '../features/cari/cari_listesi_ekrani.dart' show cariTipleri;
 import '../features/oturum/oturum.dart';
 import '../features/oturum/profil.dart';
+import '../features/rehber/rehber.dart';
 import 'async_gorunum.dart';
 import 'masaustu.dart';
 import 'yan_menu.dart';
@@ -42,6 +43,8 @@ List<_Sekme> _sekmeler(Rol rol) {
     if (rol.yapar(Yetki.rapor)) _raporlar,
   ];
 }
+
+const _hedef = {1: Hedef.cariler, 2: Hedef.urunler, 3: Hedef.raporlar};
 
 /// Alt menüyü taşıyan ana iskelet. Profil yüklenmeden içerik gösterilmez.
 class AnaIskelet extends ConsumerWidget {
@@ -77,7 +80,10 @@ class AnaIskelet extends ConsumerWidget {
         },
         destinations: [
           for (final s in sekmeler)
-            NavigationDestination(icon: Icon(s.ikon), selectedIcon: Icon(s.seciliIkon), label: s.etiket),
+            if (_hedef[s.dal] case final h?)
+              RehberHedefi(h, child: NavigationDestination(icon: Icon(s.ikon), selectedIcon: Icon(s.seciliIkon), label: s.etiket))
+            else
+              NavigationDestination(icon: Icon(s.ikon), selectedIcon: Icon(s.seciliIkon), label: s.etiket),
         ],
       ),
     );

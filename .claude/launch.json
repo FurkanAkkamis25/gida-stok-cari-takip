@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "web-panel", "runtimeExecutable": "python3", "runtimeArgs": ["app/tool/onizleme.py"], "port": 8766 }
+  ]
+}

@@ -14,6 +14,7 @@ import '../kurulum/kurulum_ekrani.dart';
 import '../oturum/oturum.dart';
 import '../oturum/profil.dart';
 import '../oturum/profil_menusu.dart';
+import '../rehber/rehber.dart';
 import '../uretim/uretim.dart';
 import 'hizli_islemler.dart';
 import 'ozet.dart';
@@ -40,7 +41,7 @@ class AnaSayfaEkrani extends ConsumerWidget {
           Text(profil.firmaAd, overflow: TextOverflow.ellipsis),
         ]),
         actions: [
-          const BildirimZili(),
+          const RehberHedefi(Hedef.zil, child: BildirimZili()),
           // Masaüstünde işlem geçmişi ve hesap menüsü yan menüdedir
           if (genis)
             IconButton(
@@ -51,12 +52,15 @@ class AnaSayfaEkrani extends ConsumerWidget {
                 ..invalidate(islemListesiProvider),
             )
           else ...[
-            IconButton(
-              tooltip: 'İşlem geçmişi',
-              icon: const Icon(Icons.history),
-              onPressed: () => context.push('/islemler'),
+            RehberHedefi(
+              Hedef.gecmis,
+              child: IconButton(
+                tooltip: 'İşlem geçmişi',
+                icon: const Icon(Icons.history),
+                onPressed: () => context.push('/islemler'),
+              ),
             ),
-            ProfilMenusu(profil: profil),
+            RehberHedefi(Hedef.hesap, child: ProfilMenusu(profil: profil)),
           ],
         ],
       ),
@@ -65,20 +69,20 @@ class AnaSayfaEkrani extends ConsumerWidget {
         child: AsyncGorunum(
           deger: ozet,
           tekrarDene: () => ref.invalidate(anaSayfaOzetiProvider),
-          veri: (o) => genis ? _MasaustuPano(ozet: o, rol: profil.rol, uyarilar: _uyarilar(context, o, profil.rol)) : ListView(
+          veri: (o) => RehberBaslatici(child: genis ? _MasaustuPano(ozet: o, rol: profil.rol, uyarilar: _uyarilar(context, o, profil.rol)) : ListView(
             padding: const EdgeInsets.all(16),
             children: [
               if (profil.rol.yonetici) const KurulumKarti(),
               if (profil.rol.yonetici)
-                _OzetKarti(ozet: o)
+                RehberHedefi(Hedef.kart, child: _OzetKarti(ozet: o))
               else if (profil.rol.yapar(Yetki.satis) && profil.rol.paraGorur)
-                _GunlukKart(ozet: o),
-              _UyariSatiri(ozet: o, rol: profil.rol),
+                RehberHedefi(Hedef.kart, child: _GunlukKart(ozet: o)),
+              RehberHedefi(Hedef.uyari, child: _UyariSatiri(ozet: o, rol: profil.rol)),
               if (hizliIslemler(profil.rol, uretim: uretim) case final islemler when islemler.isNotEmpty)
-                _HizliIslemler(sutun: profil.rol.yapar(Yetki.satis) ? 3 : 2, islemler: islemler),
+                RehberHedefi(Hedef.hizli, child: _HizliIslemler(sutun: profil.rol.yapar(Yetki.satis) ? 3 : 2, islemler: islemler)),
               if (profil.rol.yapar(Yetki.depo)) const _AkilliOneriler(),
             ],
-          ),
+          )),
         ),
       ),
     );
@@ -125,25 +129,24 @@ class _MasaustuPano extends ConsumerWidget {
     final o = ozet;
     return IcerikAlani(children: [
       if (rol.yonetici) const KurulumKarti(),
-      if (rol.yonetici)
-        EsitSatir(children: [
+      RehberHedefi(Hedef.kart, child: rol.yonetici
+        ? EsitSatir(children: [
             OzetKutusu(baslik: 'Kasa', deger: paraKisa(o.kasa), alt: 'nakit ${paraKisa(o.nakit)} · banka ${paraKisa(o.kart + o.havale)}', ikon: Icons.account_balance_wallet_outlined, vurgulu: true),
             OzetKutusu(baslik: 'Alacak', deger: paraKisa(o.alacak), alt: 'müşterilerden', ikon: Icons.south_west),
             OzetKutusu(baslik: 'Borç', deger: paraKisa(o.borc), alt: 'ödenecek', ikon: Icons.north_east),
             OzetKutusu(baslik: 'Bugün satış', deger: paraKisa(o.bugunSatis), ikon: Icons.point_of_sale, alt: 'KDV dahil'),
             OzetKutusu(baslik: 'Bugün tahsilat', deger: paraKisa(o.bugunTahsilat), ikon: Icons.payments_outlined, alt: 'kasaya giren'),
         ])
-      else if (rol.yapar(Yetki.satis) && rol.paraGorur)
-        EsitSatir(children: [
+      : rol.yapar(Yetki.satis) && rol.paraGorur
+        ? EsitSatir(children: [
             OzetKutusu(baslik: 'Bugün satış', deger: paraKisa(o.bugunSatis), ikon: Icons.point_of_sale, vurgulu: true, alt: 'KDV dahil'),
             OzetKutusu(baslik: 'Bugün tahsilat', deger: paraKisa(o.bugunTahsilat), ikon: Icons.payments_outlined, alt: 'kasaya giren'),
             OzetKutusu(baslik: 'Vadesi geçen cari', deger: '${o.vadesiGecenCari}', ikon: Icons.schedule, alt: 'takip edilmeli'),
         ])
-      else
-        EsitSatir(children: [
+      : EsitSatir(children: [
             OzetKutusu(baslik: 'Kritik ürün', deger: '${o.kritikUrun}', ikon: Icons.inventory_2_outlined, vurgulu: true, alt: 'stok seviyesinin altında'),
             OzetKutusu(baslik: 'SKT riski', deger: '${o.sktRiskliLot}', ikon: Icons.warning_amber_rounded, alt: 'yüksek riskli parti'),
-        ]),
+        ])),
       const SizedBox(height: 20),
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(

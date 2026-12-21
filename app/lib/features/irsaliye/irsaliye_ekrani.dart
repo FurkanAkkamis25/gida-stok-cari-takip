@@ -13,6 +13,8 @@ import '../islem/barkod.dart';
 import '../islem/islem.dart';
 import '../islem/islem_deposu.dart';
 import '../islem/islem_pencereleri.dart';
+import '../oturum/oturum.dart';
+import '../urun/kdv_secimi.dart';
 import '../urun/urun.dart';
 import '../urun/urun_deposu.dart';
 import 'irsaliye_ayristirici.dart';
@@ -35,6 +37,9 @@ class _Satir {
   Urun? oneri;
   bool dahil = true;
   bool elleDuzeltildi = false;
+
+  /// Koli satırında bir kolideki adet; ürün kartında tanımlı değilse kullanıcı yazar
+  double? koliAdedi;
 
   bool get otomatik => urun != null && !elleDuzeltildi;
 }
@@ -129,19 +134,105 @@ class _IrsaliyeEkraniState extends ConsumerState<IrsaliyeEkrani> {
     }
   }
 
-  /// Koli olarak okunan satırı ürünün koli barkodu çarpanıyla adede çevirir
-  double _temelMiktar(_Satir s, Map<String, (String, double)> barkodlar) {
-    if (s.okunan.birim != IrsaliyeBirimi.koli) return s.okunan.miktar;
-    final carpan = barkodlar.values.where((b) => b.$1 == s.urun!.id && b.$2 > 1).map((b) => b.$2).firstOrNull;
-    return s.okunan.miktar * (carpan ?? 1);
+  /// Bir kolideki adet: kullanıcının yazdığı, yoksa ürünün koli barkodu. Bilinmiyorsa null.
+  double? _koliAdedi(_Satir s, Map<String, (String, double)> barkodlar) =>
+      s.koliAdedi ?? barkodlar.values.where((b) => b.$1 == s.urun?.id && b.$2 > 1).map((b) => b.$2).firstOrNull;
+
+  /// Koli olarak okunan satırı adede çevirir
+  double _temelMiktar(_Satir s, Map<String, (String, double)> barkodlar) =>
+      s.okunan.birim == IrsaliyeBirimi.koli ? s.okunan.miktar * _koliAdedi(s, barkodlar)! : s.okunan.miktar;
+
+  Future<void> _koliSor(_Satir s) async {
+    final adet = await showDialog<double>(context: context, builder: (_) => _KoliPenceresi(ad: s.urun?.ad ?? s.okunan.urunAdi, baslangic: s.koliAdedi));
+    if (adet != null && mounted) setState(() => s.koliAdedi = adet);
+  }
+
+  /// Eşleşmeyen satırlardan ürün kartı açar; aynı ürünün iki satırı (farklı SKT) tek karttır.
+  /// Hepsi eklendiyse true.
+  Future<bool> _yeniUrunler(List<_Satir> eksik) async {
+    final gruplar = <String, List<_Satir>>{};
+    for (final s in eksik) {
+      gruplar.putIfAbsent(s.okunan.urunAdi, () => []).add(s);
+    }
+    final rol = ref.read(profilProvider).value!.rol;
+    final sonuc = await showModalBottomSheet<(List<_YeniUrun>, double)>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _YeniUrunler(
+        urunler: [for (final g in gruplar.values) _YeniUrun(g, urunAdiOner(g.first.okunan))],
+        satisFiyati: rol.satisFiyatiGorur,
+      ),
+    );
+    if (sonuc == null || !mounted) return false;
+    final (urunler, kdv) = sonuc;
+    final firmaId = ref.read(profilProvider).value!.firmaId;
+    final depo = ref.read(urunDeposuProvider);
+    setState(() => _durum = 'Ürünler ekleniyor…');
+    try {
+      final kayitli = await ref.read(urunListesiProvider.future);
+      for (final y in urunler) {
+        final o = y.satirlar.first.okunan;
+        // Aynı adda ürün varsa ikincisi açılmaz
+        var urun = kayitli.where((u) => u.stokTutulur && metinSade(u.ad) == metinSade(y.ad)).firstOrNull;
+        if (urun == null) {
+          final yeni = Urun(
+            ad: y.ad,
+            birim: switch (o.birim) { IrsaliyeBirimi.kg => Birim.kg, IrsaliyeBirimi.lt => Birim.lt, _ => Birim.adet },
+            kdvOrani: kdv,
+            alisFiyati: rol.alisFiyatiGorur && o.birim != IrsaliyeBirimi.koli ? o.birimFiyat : null,
+            satisFiyati: y.satisFiyati,
+            sktTakibi: y.satirlar.any((s) => s.okunan.skt != null),
+          );
+          final id = await depo.kaydet(
+            firmaId: firmaId,
+            urun: yeni,
+            barkodlar: [if (o.barkod != null) UrunBarkod(barkod: o.barkod!)],
+            silinenBarkodlar: const [],
+          );
+          urun = Urun(
+            id: id,
+            ad: yeni.ad,
+            birim: yeni.birim,
+            kdvOrani: kdv,
+            alisFiyati: yeni.alisFiyati,
+            satisFiyati: yeni.satisFiyati,
+            sktTakibi: yeni.sktTakibi,
+          );
+        }
+        // Yarıda hata olursa eklenenler eşleşmiş kalır, yeniden denenince ikinci kez açılmaz
+        for (final s in y.satirlar) {
+          s
+            ..urun = urun
+            ..elleDuzeltildi = true;
+        }
+      }
+      return true;
+    } catch (e) {
+      if (mounted) bildir(context, hataMesaji(e), hata: true);
+      return false;
+    } finally {
+      ref
+        ..invalidate(urunListesiProvider)
+        ..invalidate(barkodHaritasiProvider);
+      if (mounted) setState(() => _durum = null);
+    }
   }
 
   Future<void> _aktar() async {
     final secilen = _satirlar!.where((s) => s.dahil).toList();
-    if (secilen.any((s) => s.urun == null)) {
-      return bildir(context, 'Eşleşmeyen satırlar için ürün seçin veya satırı çıkarın', hata: true);
-    }
+    if (secilen.isEmpty) return bildir(context, 'Aktarılacak satır seçin', hata: true);
+    final eksik = secilen.where((s) => s.urun == null).toList();
+    if (eksik.isNotEmpty && (!await _yeniUrunler(eksik) || !mounted)) return;
     final barkodlar = await ref.read(barkodHaritasiProvider.future);
+    if (!mounted) return;
+    for (final s in secilen.where((s) => s.okunan.birim == IrsaliyeBirimi.koli)) {
+      if (_koliAdedi(s, barkodlar) != null) continue;
+      // Bilinmeden aktarılırsa 3 koli 3 adet sanılırdı
+      await _koliSor(s);
+      if (!mounted) return;
+      if (s.koliAdedi == null) return bildir(context, '${s.urun!.ad}: bir kolide kaç adet olduğunu yazın', hata: true);
+    }
     final depo = ref.read(irsaliyeDeposuProvider);
     // Onaylanan eşleşmeler öğrenilir (hata olsa bile mal kabule devam edilir)
     await Future.wait(secilen.map((s) => depo.ogren(s.okunan.urunAdi, s.urun!.id!, _tedarikci?.id).catchError((_) {})));
@@ -152,13 +243,21 @@ class _IrsaliyeEkraniState extends ConsumerState<IrsaliyeEkrani> {
           urun: s.urun!,
           miktar: _temelMiktar(s, barkodlar),
           birimFiyat: s.okunan.birim == IrsaliyeBirimi.koli
-              ? (s.okunan.tutar != null ? s.okunan.tutar! / _temelMiktar(s, barkodlar) : (s.urun!.alisFiyati ?? 0))
+              ? _koliFiyati(s, barkodlar)
               : (s.okunan.birimFiyat ?? s.urun!.alisFiyati ?? 0),
           skt: s.okunan.skt,
         ),
     ];
     if (!mounted) return;
     context.pushReplacement('/alis${_tedarikci == null ? '' : '?cari=${_tedarikci!.id}'}', extra: IslemTaslagi(sepet: sepet));
+  }
+
+  /// Koli fiyatından adet fiyatı, kuruşa yuvarlanmış
+  double _koliFiyati(_Satir s, Map<String, (String, double)> barkodlar) {
+    final o = s.okunan;
+    final tutar = o.tutar ?? (o.birimFiyat == null ? null : o.birimFiyat! * o.miktar);
+    if (tutar == null) return s.urun!.alisFiyati ?? 0;
+    return (tutar / _temelMiktar(s, barkodlar) * 100).round() / 100;
   }
 
   @override
@@ -177,7 +276,13 @@ class _IrsaliyeEkraniState extends ConsumerState<IrsaliyeEkrani> {
           : SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                child: FilledButton(onPressed: _aktar, child: const Text('Onayla ve Mal Kabule Aktar')),
+                child: FilledButton(
+                  onPressed: _aktar,
+                  child: Text(switch (_satirlar!.where((s) => s.dahil && s.urun == null).length) {
+                    0 => 'Onayla ve Mal Kabule Aktar',
+                    final n => '$n yeni ürünü ekle ve aktar',
+                  }),
+                ),
               ),
             ),
     );
@@ -251,20 +356,21 @@ class _IrsaliyeEkraniState extends ConsumerState<IrsaliyeEkrani> {
       const SizedBox(height: 8),
       Text(
         'Okunan ${satirlar.length} satırdan $otomatik tanesi otomatik eşleşti.'
-        '${eksik > 0 ? ' Sarı satırlar için ürün seçin.' : ''}',
+        '${eksik > 0 ? ' Sarı satırlar kayıtlı değil: varsa ürünü seçin, yoksa aşağıdaki düğmeyle yeni ürün olarak ekleyin.' : ''}',
         style: TextStyle(color: Renk.soluk),
       ),
       const SizedBox(height: 8),
-      for (final s in satirlar) _SatirKarti(satir: s, onUrunSec: () => _urunDegistir(s), onDahil: (v) => setState(() => s.dahil = v)),
+      for (final s in satirlar) _SatirKarti(satir: s, onUrunSec: () => _urunDegistir(s), onKoli: () => _koliSor(s), onDahil: (v) => setState(() => s.dahil = v)),
     ]);
   }
 }
 
 class _SatirKarti extends StatelessWidget {
-  const _SatirKarti({required this.satir, required this.onUrunSec, required this.onDahil});
+  const _SatirKarti({required this.satir, required this.onUrunSec, required this.onKoli, required this.onDahil});
 
   final _Satir satir;
   final VoidCallback onUrunSec;
+  final VoidCallback onKoli;
   final ValueChanged<bool> onDahil;
 
   @override
@@ -272,7 +378,7 @@ class _SatirKarti extends StatelessWidget {
     final r = satir.okunan;
     final eksik = satir.urun == null;
     final (etiket, renk, zemin) = switch (satir) {
-      _Satir(urun: null) => ('eşleşmedi', Renk.sari, Renk.sariAcik),
+      _Satir(urun: null) => ('kayıtlı değil', Renk.sari, Renk.sariAcik),
       _Satir(elleDuzeltildi: true) => ('elle seçildi', Renk.ana, Renk.anaAcik),
       _Satir(ogrenilmis: true) => ('öğrenildi', Renk.ana, Renk.anaAcik),
       _ => ('%${(satir.skor * 100).round()}', Renk.ana, Renk.anaAcik),
@@ -298,7 +404,7 @@ class _SatirKarti extends StatelessWidget {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     child: Text(
-                      satir.urun?.ad ?? (satir.oneri != null ? 'Ürün seçin (öneri: ${satir.oneri!.ad}) ▾' : 'Ürün seçin ▾'),
+                      satir.urun?.ad ?? (satir.oneri != null ? '${urunAdiOner(r)} · yeni (öneri: ${satir.oneri!.ad}) ▾' : '${urunAdiOner(r)} · yeni ▾'),
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
@@ -321,6 +427,12 @@ class _SatirKarti extends StatelessWidget {
               ].join('  '),
               style: const TextStyle(fontSize: 13),
             ),
+            if (r.birim == IrsaliyeBirimi.koli)
+              TextButton(
+                style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
+                onPressed: onKoli,
+                child: Text(satir.koliAdedi == null ? 'Kolide kaç adet var?' : '1 koli = ${miktar(satir.koliAdedi!)} adet'),
+              ),
           ]),
         ),
       ),
@@ -364,4 +476,147 @@ class _MetinPenceresiState extends State<_MetinPenceresi> {
       ],
     );
   }
+}
+
+class _KoliPenceresi extends StatefulWidget {
+  const _KoliPenceresi({required this.ad, this.baslangic});
+  final String ad;
+  final double? baslangic;
+
+  @override
+  State<_KoliPenceresi> createState() => _KoliPenceresiState();
+}
+
+class _KoliPenceresiState extends State<_KoliPenceresi> {
+  late final _adet = TextEditingController(text: sayiYaz(widget.baslangic));
+  String? _hata;
+
+  @override
+  void dispose() {
+    _adet.dispose();
+    super.dispose();
+  }
+
+  void _tamam() {
+    final a = sayiOku(_adet.text);
+    if (a == null || a <= 0) return setState(() => _hata = 'Adet girin');
+    Navigator.pop(context, a);
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: Text(widget.ad),
+        content: TextField(
+          controller: _adet,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(labelText: 'Bir kolide kaç adet var?', errorText: _hata),
+          onSubmitted: (_) => _tamam(),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Vazgeç')),
+          FilledButton(onPressed: _tamam, child: const Text('Tamam')),
+        ],
+      );
+}
+
+/// İrsaliyeden açılacak ürün kartı
+class _YeniUrun {
+  _YeniUrun(this.satirlar, this.ad);
+  final List<_Satir> satirlar;
+  String ad;
+  double? satisFiyati;
+}
+
+/// Eşleşmeyen satırlar ürün olarak eklenmeden önce ad ve satış fiyatı kontrol edilir
+class _YeniUrunler extends StatefulWidget {
+  const _YeniUrunler({required this.urunler, required this.satisFiyati});
+  final List<_YeniUrun> urunler;
+  final bool satisFiyati;
+
+  @override
+  State<_YeniUrunler> createState() => _YeniUrunlerState();
+}
+
+class _YeniUrunlerState extends State<_YeniUrunler> {
+  late final _adlar = [for (final u in widget.urunler) TextEditingController(text: u.ad)];
+  late final _fiyatlar = [for (final _ in widget.urunler) TextEditingController()];
+  double _kdv = 1;
+  String? _hata;
+
+  @override
+  void dispose() {
+    for (final c in [..._adlar, ..._fiyatlar]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void _ekle() {
+    for (final (i, u) in widget.urunler.indexed) {
+      final ad = _adlar[i].text.trim(), fiyat = _fiyatlar[i].text.trim();
+      if (ad.isEmpty) return setState(() => _hata = '${i + 1}. ürünün adını yazın');
+      final f = fiyat.isEmpty ? null : sayiOku(fiyat);
+      if (fiyat.isNotEmpty && (f == null || f < 0)) return setState(() => _hata = '$ad: satış fiyatını kontrol edin');
+      u
+        ..ad = ad
+        ..satisFiyati = f;
+    }
+    Navigator.pop(context, (widget.urunler, _kdv));
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: MediaQuery.sizeOf(context).height * .85,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('${widget.urunler.length} yeni ürün', style: Theme.of(context).textTheme.titleMedium),
+            Text(
+              'Adları kontrol edin. ${widget.satisFiyati ? 'Satış fiyatını şimdi ya da sonra ürün kartından yazabilirsiniz.' : ''}',
+              style: TextStyle(color: Renk.soluk),
+            ),
+            const SizedBox(height: 8),
+            Expanded(
+              // Kaydırılınca ekrandan çıkan alanlar da korunsun
+              child: ListView(cacheExtent: 20000, children: [
+                for (final (i, u) in widget.urunler.indexed)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Row(children: [
+                      Expanded(
+                        flex: 3,
+                        child: TextField(
+                          controller: _adlar[i],
+                          decoration: InputDecoration(
+                            labelText: 'Ürün ${i + 1}',
+                            helperText: u.satirlar.first.okunan.birimFiyat == null
+                                ? null
+                                : 'alış ${para(u.satirlar.first.okunan.birimFiyat!)}${u.satirlar.first.okunan.birim == IrsaliyeBirimi.koli ? ' / koli' : ''}',
+                          ),
+                        ),
+                      ),
+                      if (widget.satisFiyati) ...[
+                        const SizedBox(width: 8),
+                        Expanded(
+                          flex: 2,
+                          child: TextField(
+                            controller: _fiyatlar[i],
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            decoration: const InputDecoration(labelText: 'Satış (₺)', helperText: ''),
+                          ),
+                        ),
+                      ],
+                    ]),
+                  ),
+                const SizedBox(height: 8),
+                const Text('KDV oranı (hepsi için)', style: TextStyle(fontWeight: FontWeight.w600)),
+                KdvSecimi(oran: _kdv, onSecim: (o) => setState(() => _kdv = o)),
+              ]),
+            ),
+            if (_hata != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_hata!, style: TextStyle(color: Renk.kirmizi))),
+            FilledButton(onPressed: _ekle, child: const Text('Ürünleri ekle')),
+          ]),
+        ),
+      );
 }

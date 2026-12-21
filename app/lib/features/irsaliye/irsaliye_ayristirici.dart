@@ -181,3 +181,26 @@ IrsaliyeSatiri? irsaliyeSatiriCoz(String satir) {
 List<IrsaliyeSatiri> irsaliyeCoz(Iterable<String> satirlar) => [
       for (final s in satirlar) ?irsaliyeSatiriCoz(s),
     ];
+
+const _olculer = {'kg', 'g', 'gr', 'ml', 'lt', 'l', 'cl'};
+
+/// Yeni ürün kartı için okunur ad: "GÜNLÜK SÜT 1 LT" -> "Günlük Süt 1 lt". Eşleştirme metni
+/// Türkçe harfleri sadeleştirdiği için asıl yazım satırın kendisinden alınır.
+String urunAdiOner(IrsaliyeSatiri r) {
+  final ham = r.hamMetin.split(RegExp(r'[\s|*_:;]+')).where((k) => k.isNotEmpty).toList();
+  final kelimeler = <String>[];
+  var i = 0;
+  for (final k in r.urunAdi.split(' ')) {
+    final j = ham.indexWhere((h) => _sade(h) == k, i);
+    kelimeler.add(j < 0 ? k : ham[j]);
+    if (j >= 0) i = j + 1;
+  }
+  String duzelt(String k) {
+    final kucuk = k.replaceAll('I', 'ı').replaceAll('İ', 'i').toLowerCase();
+    if (_olculer.contains(kucuk) || RegExp(r'^\d').hasMatch(kucuk) || kucuk.isEmpty) return kucuk;
+    final ilk = switch (kucuk[0]) { 'i' => 'İ', 'ı' => 'I', final h => h.toUpperCase() };
+    return ilk + kucuk.substring(1);
+  }
+
+  return kelimeler.map(duzelt).join(' ');
+}

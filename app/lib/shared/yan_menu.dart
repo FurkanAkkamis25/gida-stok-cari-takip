@@ -10,6 +10,7 @@ import '../features/oturum/profil.dart';
 import '../features/cari/cari.dart';
 import '../features/cari/cari_listesi_ekrani.dart' show cariTipleri;
 import '../features/oturum/profil_menusu.dart';
+import '../features/rehber/rehber.dart';
 import '../features/uretim/uretim.dart';
 import 'masaustu.dart';
 
@@ -124,21 +125,24 @@ class _YanMenu extends ConsumerWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             _Marka(tam: tam),
             const SizedBox(height: 20),
-            if (hizliIslemler(profil.rol).isNotEmpty) _YeniIslem(rol: profil.rol, tam: tam),
+            if (hizliIslemler(profil.rol).isNotEmpty) RehberHedefi(Hedef.yeniIslem, child: _YeniIslem(rol: profil.rol, tam: tam)),
             const SizedBox(height: 16),
             Expanded(
               child: ListView(children: [
                 for (final o in _ogeler(profil.rol))
-                  _MenuOgesi(
-                    oge: o,
-                    tam: tam,
-                    secili: o.yol == '/' ? konum == '/' : konum.startsWith(o.kok),
-                    onTap: () => _git(context, konum, o.yol),
+                  _hedefli(
+                    o.yol,
+                    _MenuOgesi(
+                      oge: o,
+                      tam: tam,
+                      secili: o.yol == '/' ? konum == '/' : konum.startsWith(o.kok),
+                      onTap: () => _git(context, konum, o.yol),
+                    ),
                   ),
               ]),
             ),
             const Divider(color: Colors.white24, height: 24),
-            ProfilMenusu(
+            RehberHedefi(Hedef.hesap, child: ProfilMenusu(
               profil: profil,
               dugme: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
@@ -166,13 +170,20 @@ class _YanMenu extends ConsumerWidget {
                   ],
                 ]),
               ),
-            ),
+            )),
           ]),
         );
       },
     );
   }
 }
+
+Widget _hedefli(String yol, Widget oge) => switch (yol) {
+      '/cariler' => RehberHedefi(Hedef.cariler, child: oge),
+      '/urunler' => RehberHedefi(Hedef.urunler, child: oge),
+      '/raporlar' => RehberHedefi(Hedef.raporlar, child: oge),
+      _ => oge,
+    };
 
 class _Marka extends StatelessWidget {
   const _Marka({required this.tam});

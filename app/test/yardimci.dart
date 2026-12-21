@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:stok_cari/core/tercihler.dart';
 import 'package:stok_cari/features/cari/telefon_eylemleri.dart';
 import 'package:stok_cari/shared/pdf_belge.dart';
 import 'package:stok_cari/app.dart';
@@ -183,6 +185,7 @@ class SahteStokDeposu implements StokDeposu {
 
 /// Ürün kartı işlemlerini saklar. Geçmişi olan ürünü (u1) silmeyi veritabanı gibi reddeder.
 class SahteUrunDeposu implements UrunDeposu {
+  final kaydedilenler = <Urun>[];
   final arsivIslemleri = <(String, bool)>[];
   final silinenler = <String>[];
   var arsiv = const <Urun>[Urun(id: 'u9', ad: 'Eski Ürün', aktif: false, stok: 3)];
@@ -206,8 +209,10 @@ class SahteUrunDeposu implements UrunDeposu {
   Future<Kategori> kategoriEkle(String firmaId, String ad) async => Kategori(id: 'k', ad: ad);
 
   @override
-  Future<String> kaydet({required String firmaId, required Urun urun, required List<UrunBarkod> barkodlar, required List<String> silinenBarkodlar}) async =>
-      urun.id ?? 'yeni';
+  Future<String> kaydet({required String firmaId, required Urun urun, required List<UrunBarkod> barkodlar, required List<String> silinenBarkodlar}) async {
+    kaydedilenler.add(urun);
+    return urun.id ?? 'yeni${kaydedilenler.length}';
+  }
 
   @override
   Future<void> aktifligiDegistir(String id, {required bool aktif}) async => arsivIslemleri.add((id, aktif));
@@ -547,6 +552,7 @@ Future<void> uygulamayiAc(
   SahteKurulumDeposu? kurulumDeposu,
   SahteUretimDeposu? uretimDeposu,
   SahtePersonelDeposu? personelDeposu,
+  SharedPreferences? tercihler,
   Future<(String, Uint8List)?> Function()? dosyaSec,
 }) async {
   tester.view.physicalSize = ekran;
@@ -575,9 +581,15 @@ Future<void> uygulamayiAc(
       urunDeposuProvider.overrideWithValue(urunDeposu ?? SahteUrunDeposu()),
       stokDeposuProvider.overrideWithValue(stokDeposu ?? SahteStokDeposu()),
       kurulumDeposuProvider.overrideWithValue(kurulumDeposu ?? SahteKurulumDeposu()),
+      if (tercihler != null) tercihDeposuProvider.overrideWithValue(tercihler),
       raporDetayDeposuProvider.overrideWithValue(SahteRaporDetayDeposu()),
       personelDeposuProvider.overrideWithValue(personelDeposu ?? SahtePersonelDeposu()),
-      raporProvider.overrideWith((ref, aralik) async => const RaporOzeti(stokDegeri: 440, nakitGiris: 100, nakitCikis: 250)),
+      raporProvider.overrideWith((ref, aralik) async => RaporOzeti.json(const {
+            'satis_toplam': 48650, 'satis_net': 45120, 'maliyet': 31240, 'brut_kar': 13880, 'gider': 6750, 'tahmini_kar': 7130,
+            'nakit_giris': 100, 'nakit_cikis': 250, 'fire_miktar': 12, 'fire_tutar': 420, 'stok_degeri': 440, 'satis_sayisi': 186,
+            'gider_turleri': [{'ad': 'Kira', 'tutar': 5000}, {'ad': 'Elektrik / Su', 'tutar': 1750}],
+            'en_cok_satanlar': [{'ad': 'Günlük Süt 1 L', 'miktar': 420, 'tutar': 16800, 'kar': 3818}, {'ad': 'Beyaz Peynir', 'miktar': 38.5, 'tutar': 10010, 'kar': 2730}],
+          })),
       uretimDeposuProvider.overrideWithValue(uretimDeposu ?? SahteUretimDeposu()),
       if (dosyaSec != null) dosyaSeciciProvider.overrideWithValue(dosyaSec),
       irsaliyeDeposuProvider.overrideWithValue(irsaliyeDeposu ?? SahteIrsaliyeDeposu()),
